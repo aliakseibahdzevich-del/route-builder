@@ -57,6 +57,11 @@ export function createApiClient(baseUrl: string, fetcher: typeof fetch = fetch):
       } catch {
         throw new ApiError('network', 'Network request failed');
       }
+      // Only the contracted status confirms success. Other non-error statuses
+      // (including redirects) cannot establish whether a POST wrote the route.
+      if (response.status !== status && response.status < 400) {
+        throw new ApiError('invalid-response', `Unexpected HTTP ${response.status}`, response.status);
+      }
       let payload: unknown;
       try { payload = await response.json(); } catch {
         if (response.status === status) throw new ApiError('invalid-response', 'Invalid JSON response');

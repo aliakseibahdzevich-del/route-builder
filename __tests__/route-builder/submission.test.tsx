@@ -133,6 +133,22 @@ it.each(['network', 'timeout', '503', 'invalid'] as const)('%s has unknown outco
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
 
+it.each([200, 202, 204, 302])('POST %s preserves the provider draft with unknown outcome and never retries automatically', async status => {
+  const { result, pending, fetcher } = await setupProvider();
+  jest.useFakeTimers();
+  await act(async () => {
+    const work = result.current.submit();
+    pending.resolve(new Response(status === 204 ? null : JSON.stringify(created), { status }));
+    await work;
+  });
+  expect(result.current.submission.status).toBe('error');
+  expect(result.current.submission.outcomeUnknown).toBe(true);
+  expect(result.current.submission.route).toBeNull();
+  expect(result.current.draft.stops[0]).toEqual({ stop: sova, packages: 1, instructions: 'Ring twice' });
+  await act(() => jest.advanceTimersByTimeAsync(60000));
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
 it('429 blocks explicit retries until Retry-After and does not POST on cooldown expiry', async () => {
   const { result, pending, fetcher } = await setupProvider();
   jest.useFakeTimers();
@@ -208,6 +224,29 @@ it('unknown outcome shows deliberate Retry anyway; confirmed 422 shows stops err
   expect(await screen.findByText('Stop unavailable')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Retry anyway' })).toBeNull();
   expect(screen.getByDisplayValue('Ring twice')).toBeVisible();
+});
+
+it.each([200, 202, 204, 302])('POST %s shows duplicate warning and sends again only on manual Retry anyway', async status => {
+  const { pending, fetcher } = await setupScreen();
+  jest.useFakeTimers();
+  await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
+  await act(() => pending.resolve(new Response(status === 204 ? null : JSON.stringify(created), { status })));
+  expect(screen.getByText('Route creation could not be confirmed. Retrying may create a duplicate.')).toBeVisible();
+  expect(screen.queryByText('Route was not created. Check your details and try again.')).toBeNull();
+  expect(screen.queryByText('Route created')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Finish instructions' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Retry anyway' })).toBeEnabled();
+  expect(screen.getByDisplayValue('Ring twice')).toBeVisible();
+  await act(() => jest.advanceTimersByTimeAsync(60000));
+  expect(fetcher.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
+
+  fetcher.mockImplementation(async () => response(201, created));
+  await fireEvent.press(screen.getByRole('button', { name: 'Retry anyway' }));
+  expect(screen.getByText('Route created')).toBeVisible();
+  expect(screen.getByText('route-123')).toBeVisible();
+  const posts = fetcher.mock.calls.filter(([, init]) => init?.method === 'POST');
+  expect(posts).toHaveLength(2);
+  expect(JSON.parse(posts[1][1]!.body as string)).toEqual({ stops: [{ stop_id: sova.id, packages: 1, instructions: 'Ring twice' }] });
 });
 
 it('429 disables the visible retry until cooldown expires without sending automatically', async () => {

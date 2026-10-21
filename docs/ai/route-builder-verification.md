@@ -18,7 +18,8 @@ export npm_config_cache=/private/tmp/route-builder-npm-cache
 | Команда | Фактический результат |
 |---|---|
 | `npm test -- --runInBand __tests__/route-builder/flow.test.tsx` | Exit 0; 1 suite, 3/3 tests |
-| `npm test -- --runInBand` | Exit 0; 8 suites, 156/156 tests; 0 snapshots |
+| `npm test -- --runInBand` | Exit 0; 8 suites, 167/167 tests после финальной волны исправлений; 0 snapshots |
+| `npm test -- --runInBand __tests__/route-builder/api.test.ts __tests__/route-builder/submission.test.tsx` | Финальная волна: RED 12 failed / 75 passed → GREEN 87/87 |
 | `npm run typecheck` | Exit 0 после исправления типов новых файлов |
 | `npm run lint -- --no-cache` | Exit 0, без ошибок/предупреждений, max-warnings 0 |
 | `git diff --check` | Exit 0 |
@@ -73,6 +74,14 @@ export npm_config_cache=/private/tmp/route-builder-npm-cache
 Регрессионный тест с реальным Router/FlatList и заданными native layout events воспроизвёл отсутствие offset (10 passed / 1 failed), затем прошёл (11/11). Он проверяет offset для поля ниже длинного заголовка, повтор после сужения viewport и отмену после ввода. После Back → Continue на свежем Instructions первое Finish автоматически сфокусировало Roma с программной клавиатурой: весь input, inline error, counter/Clear all, Remove и footer видны выше клавиатуры ([после исправления](native/small-keyboard-fixed.png)). Native-перепроверка пройдена контроллером. Общая suite после последующего lifecycle-исправления — 156 tests; финальные результаты команд отражены в таблице выше.
 
 Scoped re-review нашёл регрессию: после успешного focus target оставался активным, поэтому drag для скрытия клавиатуры до ввода мог вызвать прокрутку/refocus при расширении viewport. `onScrollBeginDrag` теперь отменяет target и queued timer до изменения layout. Два регрессионных случая (с queued realignment и без него) сначала упали: 11 passed / 2 failed, затем прошли: 13/13. Повторное явное Finish по-прежнему запускает validation focus; прежний тест первого keyboard-open alignment также проходит. Эта проверка автоматическая; native drag не заявлен проверенным.
+
+## Исправления после итогового read-only review
+
+Неожиданные POST 200/202/204 ошибочно считались подтверждённым HTTP-отказом: UI показывал `Route was not created` и обычный Finish, хотя запись могла произойти. Клиент теперь классифицирует неожиданный non-error status как `invalid-response`, сохраняя status; ответ 302 также покрыт как неподтверждённый результат. Подтвердить создание по-прежнему может только валидный 201. Настоящие HTTP-отказы, включая 422 с fields и 429 с cooldown, сохраняют прежнее поведение.
+
+Регрессии проверяют реальные API-клиент, provider и Router/UI; заменён только fetch. Для каждого 200/202/204/302 подтверждены unknown outcome, duplicate-warning/Retry anyway, сохранение текста/количества и один POST даже после 60 секунд. Только явное Retry anyway делает второй POST с прежним телом; валидный 201 после него показывает ID. RED воспроизвёл 12 ожидаемых ошибок; GREEN — 87 focused tests. Полная suite — 167/167, typecheck, lint с `--no-cache` и diff check — exit 0. GREEN и финальные проверки запущены на Node 24.3.0; RED — на системном Node 25.9.0. Это автоматическая проверка; неожиданные статусы не воспроизводились на Simulator.
+
+Root layout теперь импортирует `API_BASE_URL` из `src/config/api.ts`, устраняя вторую настройку default и расхождение при пустой переменной окружения. Навигационные API и native-конфигурация не менялись. Scoped review этой волны остаётся за контроллером.
 
 ## Сравнение ключевых состояний с HTML
 

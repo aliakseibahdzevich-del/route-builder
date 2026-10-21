@@ -256,9 +256,11 @@ describe('POST route creation', () => {
     },
   );
 
-  it('requires 201 even when a 200 response has a plausible route body', async () => {
-    const fetcher = fetchMock().mockResolvedValue(response(200, created));
-    await expect(createApiClient('http://localhost:4000', fetcher).createRoute(selected)).rejects.toMatchObject({ kind: 'http', status: 200 });
+  it.each([200, 202, 204, 302])('treats unexpected POST status %s as an invalid confirmation, never a confirmed rejection', async (status) => {
+    const fetcher = fetchMock().mockResolvedValue(new Response(status === 204 ? null : JSON.stringify(created), { status }));
+    await expect(createApiClient('http://localhost:4000', fetcher).createRoute(selected)).rejects.toMatchObject({ kind: 'invalid-response', status });
+    await jest.advanceTimersByTimeAsync(60000);
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a malformed successful JSON body', async () => {
