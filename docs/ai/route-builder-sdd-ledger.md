@@ -1,0 +1,93 @@
+# SDD ledger — plan: docs/superpowers/plans/2026-10-21-route-builder.md
+
+Baseline: c822055. Feature branch: codex/route-builder. Workspace: /Users/user/route-builder/.worktrees/route-builder
+User approved plan and subagent execution with per-task review. Approved baseline snapshotted before worktree creation; no source changes discarded.
+
+## Preflight consistency scan
+
+| Task | Tests/files/interfaces inspected | Finding |
+|---|---|---|
+| 1 | API signature, fixtures, tests before transport | Consistent; fields includes validation data |
+| 2 | Draft actions, safe quantities, Unicode truncation | Consistent; UI confirmations precede dispatch |
+| 3 | Catalog, root provider, initial Instructions scaffold | Consistent; same client later passed to draft provider |
+| 4 | Selection/quantity UI uses Task 2 reducer | Consistent; Cancel never dispatches destructive action |
+| 5 | Card ref and validator; placeholder ready action until Task 6 | Consistent; final submit replaces local readiness |
+| 6 | API POST, stable context, lock and completed latch | Consistent; atomic startNewRoute avoids reset ordering race |
+| 7 | Router integration, actual device evidence and docs | Consistent; no falsely claimed device/video validation |
+
+| Task pair | Producer / consumer or shared surface | Finding |
+|---|---|---|
+| 1/2 | Stop/RouteStop/RouteDraft exports | Exact shared types |
+| 1/3 | ApiClient.loadStops and API_BASE_URL | Client instantiated once at root |
+| 1/4 | Stop.packagesMax | Normalized number|null |
+| 1/5 | RouteStop and 200 limit | Matches server UTF-16 ceiling |
+| 1/6 | ApiClient.createRoute, ApiError fields/status/retryAt | Single attempt, outcome uncertainty handled in UI |
+| 1/7 | Base URL, fixtures, unchanged mock | Exact original mock preserved |
+| 2/3 | useRouteDraft and root provider | Provider persists across routes |
+| 2/4 | DraftAction, quantities and selection | UI confirms first then dispatches |
+| 2/5 | validateDraft, limitInstructions and item snapshots | No draft writes from catalog reload |
+| 2/6 | Provider interface extends with submission state | Existing tests/call sites must be adapted without regressions |
+| 2/7 | Session-only draft persistence | No cold-start persistence promised |
+| 3/4 | StopsScreen and StopRow edits | Sequential tasks, common draft source |
+| 3/5 | Instructions route scaffold | Replaced by real feature screen |
+| 3/6 | Root client, RouteHeader, StopsScreen locks | Shared client and submission guard |
+| 3/7 | Real root routes renderRouter test | Navigation not mocked |
+| 4/5 | Selected stops and editable quantities | Insertion order retained |
+| 4/6 | Selection controls while submitting/success | Provider prevents draft mutations |
+| 4/7 | Full selection flow and modal cancellation | Covered in integration/manual checks |
+| 5/6 | Finish replaces readiness with POST | Validation before submission |
+| 5/7 | Focus, keyboard, empty-route guard | UI checks plus real iOS evidence |
+| 6/7 | Result state and duplicate prevention | Real flow asserts one POST |
+
+No unresolved conflicts found.
+
+## Tasks
+
+- [x] Task 1: complete
+- [x] Task 2: complete
+- [x] Task 3: complete
+- [x] Task 4: complete
+- [x] Task 5: complete
+- [x] Task 6: complete
+- [ ] Task 7: pending
+
+## Execution
+
+Task 1: base c822055; preparing dispatch.
+
+Baseline verification: npm run typecheck and npm run lint -- --no-cache both exit 0.
+Task 1: implementer /root/task1_api dispatched, base c822055.
+
+Environment: Xcode available. Escalated read-only simctl found booted iPhone 17 Pro Max, iOS 26.4, UDID 6C4ED80F-1A73-4D62-8625-7AD036952E22. Ordinary sandbox cannot access CoreSimulator; use require_escalated for simctl. Node v25.9.0 currently installed; no supported Node 24 detected in Homebrew/nvm.
+
+Task 1: implementation 9ca79ba; 62 tests + lint/typecheck pass. Review /root/review1_api dispatched against c822055..9ca79ba. Report records added test tooling audit total 56 (26 moderate, 30 high), prior dependency versions unchanged.
+
+Task 1: complete (commits c822055..9ca79ba, review clean). Spec compliance and quality approved; reviewer uncertainty about double-tap/draft integration is assigned explicitly to Tasks 2/6/7, not an API gap.
+Task 2: base 9ca79ba; preparing dispatch.
+
+Task 2: review /root/review2_draft found Important: plain-object errors dictionary loses __proto__ key, allowing blank instructions. Fix round 1/5 dispatched to /root/task2_draft, base 9d04118. Cross-task UI confirmation/screen wiring uncertainty is allocated to Tasks 3–6.
+
+Task 2: fix round 1/5 (1 addressed, 0 open — prototype-like ID validation; commits 9d04118..8dbbae1).
+Task 2: complete (commits 9ca79ba..8dbbae1, review clean).
+Task 3: base 8dbbae1.
+
+Task 3: complete (commits 8dbbae1..13a7a0f, review clean). Task7 owns iOS visual/keyboard/VoiceOver verification.
+Task 4: base 13a7a0f.
+Runtime: mock API session32177 on localhost4000; Metro session34910 on8082, downloading/installing official Expo Go on booted simulator. Controller owns these sessions.
+
+Controller preliminary native check (Task3): official Expo Go installed by Expo CLI; iPhone17 Pro Max/iOS26.4 loaded Stops from mock4000 via Metro8082 with no runtime error. CUA AX+screenshot showed 24/7 Pharmacy; setValue search sOvA rendered Sova Studio Gallery; selecting it changed summary to 1 package|1 stop and enabled Continue. Native text injection via typeText used host keyboard layout; setValue gives exact input and is preferred for further tests. No product defect observed. Final Task7 checks still pending.
+
+Controller preliminary native check (Task4): opened Sova N× modal; increased1→6; plus disabled at known max6; Save updated header6packages and chip6×. Found AX quantity lacked numeric value; implementer added dynamic accessibility label with RED/GREEN evidence; native recheck exposes Package quantity:6. Added 24/7 Pharmacy as second stop; header7packages|2stops. One stop opened confirmation; Cancel retained both selected stops and Sova6×. No product source changed by controller.
+
+Task 4: complete (commits 13a7a0f..9dff35a, review clean). No critical/important/minor findings. Small-screen/keyboard/broad VoiceOver checks remain Task7.
+Task 5: base 9dff35a.
+
+Controller native Task5: after HMR Expo Go temporarily reported missing ExpoAsset/Constants; full Reload restored normal runtime, no dependency/code change. Four selected cards: actual input+counter updates19/200,14/200,20/200; software keyboard shown through Simulator I/O→Keyboard→Toggle Software Keyboard. Finish successively scrolled/focused empty second, third and LAST fourth card while prior fields valid; error, input, and footer visible above keyboard. Empty UIKit multiline AX initially Group/nonsettable; after one software-key press it becomes settable, allowing exact value edits. This is automation behavior, not an app defect. Screenshot native/instructions-error.png. >10 unmeasured native target not yet exercised.
+
+Task 5: complete (commits 9dff35a..5cc01c1, review clean). >10 unmeasured native recovery and small-screen layout remain Task7; no implementation gaps confirmed.
+Task 6: base 5cc01c1.
+
+Resume: user requested continuation after Task6 worker hit workspace-owner spend cap before changes. Checkout clean at5cc01c1; Tasks1–5 not repeated. Resumed /root/task6_submit at Task6.
+
+Task 6: complete (commits 5cc01c1..6298913, review clean). Spec and quality approved; 150 tests plus lint/typecheck passed. Native POST, network failure and gesture QA are unverified due cgWindowNotFound and remain Task7 evidence gaps.
+Task 7: base 6298913; preparing dispatch.

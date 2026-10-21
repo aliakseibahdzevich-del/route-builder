@@ -1,0 +1,30 @@
+{
+  "at": "2026-10-21T12:17:14.039Z",
+  "checks": [
+    {
+      "path": "/v1/stops?page=1&page_size=50",
+      "status": 500,
+      "retryAfter": null,
+      "body": {
+        "error": "internal_error",
+        "request_id": "req_9"
+      }
+    },
+    {
+      "path": "/v1/stops?page=1&page_size=50",
+      "status": 503,
+      "retryAfter": "2",
+      "body": {
+        "error": "upstream_unavailable"
+      }
+    },
+    {
+      "path": "/health",
+      "status": 429,
+      "retryAfter": "59",
+      "body": {
+        "error": "rate_limited"
+      }
+    }
+  ]
+}

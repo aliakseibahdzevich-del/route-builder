@@ -1,0 +1,86 @@
+# Route Builder — verification
+
+Дата: 2026-10-21. Ветка: `codex/route-builder`; Task 7 начат от `6298913`. Статус: автоматические проверки пройдены, native-приёмка частичная; Task 7 и итоговое review ожидают контроллера. Физическое устройство и видео отсутствуют.
+
+## Среда и воспроизведение
+
+Node 24.3.0, npm; Expo SDK 58 / React Native 0.88 / React 19.3. Все npm/npx-команды Task 7 запускались из worktree с:
+
+```bash
+export PATH=/private/tmp/node-v24.3.0-darwin-arm64/bin:$PATH
+export npm_config_cache=/private/tmp/route-builder-npm-cache
+```
+
+Это пути текущей среды; для воспроизведения достаточно установленного Node 24 LTS и команд из [README](../../README.md). Mock на `localhost:4000` и Metro на `8082` запущены контроллером; Task 7 их не перезапускал. `mock/server.js` — неизменённая копия предоставленного файла, без дополнительных зависимостей. Каталоги `ios/`/`android/` не создавались.
+
+## Выполненные команды
+
+| Команда | Фактический результат |
+|---|---|
+| `npm test -- --runInBand __tests__/route-builder/flow.test.tsx` | Exit 0; 1 suite, 3/3 tests |
+| `npm test -- --runInBand` | Exit 0; 8 suites, 153/153 tests; 0 snapshots |
+| `npm run typecheck` | Exit 0 после исправления типов новых файлов |
+| `npm run lint -- --no-cache` | Exit 0, без ошибок/предупреждений, max-warnings 0 |
+| `git diff --check` | Exit 0 |
+| `cmp mock/server.js /Users/user/Downloads/server.js` | Exit 0, побайтовое совпадение |
+| `env -u APP_VARIANT npx expo config --json` | Exit 0; без arbitrary HTTP и local-network additions |
+| `APP_VARIANT=development npx expo config --json` | Exit 0; ATS `NSAllowsArbitraryLoads:true`, точный текст `Connect to the local Route Builder mock server.` |
+| Python assertions по двум JSON config | Exit 0; проверены оба варианта, сохранение icon/plugins и отсутствие native-каталогов |
+| `npx expo install --check` (sandbox) | Exit 0; offline: локальная карта, предупреждение, что validation unreliable |
+| `npx --yes expo-doctor` (sandbox) | Exit 1; `ENOTFOUND registry.npmjs.org`, сетевое ограничение среды |
+| `npx expo install --check` (с сетевым разрешением) | Exit 0; `Dependencies are up to date` |
+| `npx --yes expo-doctor` (с сетевым разрешением) | Exit 0; `20/20 checks passed. No issues detected!` |
+| `curl --max-time 5 --include http://localhost:4000/health` | HTTP 200, `{"ok":true,"requests":39}`; 2026-10-21 12:33 UTC |
+
+Первый typecheck новых файлов выявил отсутствие декларации Router matcher и возврат `Partial<ExpoConfig>` из ConfigContext при заявленном `ExpoConfig`. Добавлена type-only reference к установленной декларации Router, тип config уточнён до partial. Runtime app не менялся. Первые flow-тесты сразу прошли на уже готовой реализации: искусственный RED не создавался.
+
+Новые flow-тесты используют реальные root layout, маршруты, API-клиент, providers и reducer; заменён только `fetch`. Проверено: выбор трёх → Save количества 3 → инструкции → возврат в Stops → сохранение всех текстов/количества → удаление одной → точный упорядоченный POST двух → успех и ID. Также проверены deep link пустого draft и удаление последней карточки, без POST. Тесты предыдущих задач покрывают retry/cooldown, null-лимит, 200 UTF-16/emoji, Cancel, ошибки POST, блокировку двойного тапа и навигации. Это автоматическое покрытие, не доказательство native-жестов/сети.
+
+Зависимости в Task 7 не менялись. Исторический npm audit при добавлении dev tooling в Task 1: **56** (26 moderate, 30 high), против сообщённого baseline **27**. Это не новый audit Task 7 и не результат Doctor; массовое обновление зависимостей не выполнялось.
+
+## Native evidence контроллера
+
+Устройство: **iPhone 17 Pro Max Simulator, iOS 26.4**, Expo Go SDK 58. Физический iPhone не проверялся. Источник этапов — [SDD ledger](route-builder-sdd-ledger.md).
+
+| Проверка | Наблюдение |
+|---|---|
+| Запуск и каталог | Expo Go загрузил Stops от mock, видна `24/7 Pharmacy`, без runtime error |
+| Поиск `sOvA` | Показана Sova; выбор включил Continue и обновил счётчики |
+| Количество | Sova 1→6; плюс недоступен на max 6; Save обновил chip/header; AX label содержит `Package quantity: 6` |
+| One stop / Cancel | После двух выборов Cancel оставил оба и количество Sova 6 |
+| Инструкции и клавиатура | Четыре карточки, программная клавиатура; Finish последовательно фокусировал пустую вторую, третью и последнюю четвёртую карточку. Поле, ошибка и footer видны над клавиатурой; counters 19/200, 14/200, 20/200 |
+
+Артефакты: [Stops](native/stops.png), [inline error с клавиатурой](native/instructions-error.png), [состояние при возобновлении](native/resume-state.png). Это отдельные состояния, а не запись полного создания маршрута. Во время HMR Expo Go однажды сообщил missing ExpoAsset/Constants; полный Reload восстановил работу без изменения зависимостей.
+
+[HTTP chaos probe](native/mock-chaos.json) зафиксировал 500, 503 с Retry-After 2 и 429 на `/health` с Retry-After 59. Это запросы к исходному mock с глобальным счётчиком, **не native-доказательство восстановления UI**. Финальный health запрос добавил один запрос к этому счётчику.
+
+## Оставшиеся проверки
+
+CUA после прерывания видит запущенный Simulator, но доступ к окну возвращает `cgWindowNotFound`; контроллер повторно подтвердил блокер. Поэтому не заявлены выполненными:
+
+- полный native поток POST → success/ID и Start new route; двойной тап и возврат жестом во время POST;
+- отключение сети во время POST, неизвестный исход, сохранение draft и ручное повторение на native;
+- маленький экран, длинный Roma Pizza, телефонный поиск, null-лимит, удаление последней карточки на native;
+- фокус на дальнем (>10) ещё не измеренном элементе, полноценный VoiceOver-проход;
+- native UI recovery после 500/503/429 и полное визуальное сравнение с HTML;
+- физический iPhone/LAN-доступ, development binary/EAS build, Android/web QA;
+- запись видео 60–90 секунд; итоговое code review и завершение ветки.
+
+## Сценарий видео — 80 секунд, запись НЕ сделана
+
+Один дубль на физическом iPhone, либо на явно подписанном Simulator при отсутствии устройства. Перед дублем дождаться готового каталога и завершения rate-limit окна; не менять mock ради успеха.
+
+| Время | Действие |
+|---|---|
+| 0–15 с | Показать Stops, выбрать Sova, Bluebell и North Cafe |
+| 15–25 с | Открыть Sova N×, увеличить до 3, Save; показать сумму и Continue |
+| 25–45 с | Перейти в Instructions, ввести короткие инструкции во все три карточки |
+| 45–55 с | Back to Stops → Continue; показать сохранённые текст и количество |
+| 55–65 с | Удалить North Cafe; показать оставшиеся две карточки и сумму |
+| 65–80 с | Finish instructions один раз, дождаться Route created и ID; показать Start new route |
+
+Если сеть/mock отказали, сохранить наблюдение, дождаться разрешённого ручного повтора и перезаписать весь дубль после проверки результата. Не обрезать ошибку монтажом и не выдавать сценарий за готовую запись.
+
+## Использованная документация
+
+Перед конфигурацией прочитаны [SDK 58](https://docs.expo.dev/versions/v58.0.0/), [Expo index](https://docs.expo.dev/llms.txt), [Router testing для SDK 58](https://docs.expo.dev/router/reference/testing/), [dynamic app config](https://docs.expo.dev/workflow/configuration/) и [SDK 58 infoPlist reference](https://docs.expo.dev/versions/v58.0.0/config/app/#infoplist). ConfigContext и matcher types дополнительно сверены с установленными декларациями.
