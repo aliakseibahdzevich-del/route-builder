@@ -47,8 +47,8 @@ export function InstructionsScreen(): ReactElement {
       const input = inputs.current.get(stopId);
       if (!scrollFailed.current && input) {
         input.focus();
-        // Keep the target until editing/navigation so keyboard-driven viewport
-        // layout changes can realign it after the native focus animation.
+        // Allow keyboard-driven layout changes to realign after native focus.
+        // A user drag, edit, or navigation cancels this recovery target.
         focusTimer.current = null;
       } else {
         // Unmeasured cells mount after the approximate scroll. Retry with their
@@ -89,6 +89,7 @@ export function InstructionsScreen(): ReactElement {
         onLayout={() => {
           if (pendingFocus.current !== null) focusInvalid(pendingFocus.current);
         }}
+        onScrollBeginDrag={cancelFocus}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" removeClippedSubviews={false}
         onScrollToIndexFailed={({ index, averageItemLength }) => {
           scrollFailed.current = true;

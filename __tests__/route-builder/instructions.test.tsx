@@ -175,3 +175,27 @@ it('reveals the input below a long heading and realigns it when the keyboard shr
   await act(() => jest.advanceTimersByTimeAsync(100));
   expect(scrollIndex).not.toHaveBeenCalled();
 });
+
+it.each([false, true])('lets a user dismiss the keyboard before editing (queued realignment: %s)', async queued => {
+  await start();
+  jest.useFakeTimers();
+  const scrollIndex = jest.spyOn(FlatList.prototype, 'scrollToIndex');
+  await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
+  await act(() => jest.advanceTimersByTimeAsync(100));
+  expect(scrollIndex).toHaveBeenCalledTimes(1);
+  const list = screen.getByLabelText('Stop instructions');
+  if (queued) {
+    await fireEvent(list, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 350, height: 230 } } });
+  }
+  scrollIndex.mockClear();
+  await fireEvent(list, 'scrollBeginDrag', { nativeEvent: { contentOffset: { x: 0, y: 140 } } });
+  // on-drag keyboard dismissal expands the viewport without a text edit.
+  await fireEvent(list, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 350, height: 500 } } });
+  await act(() => jest.advanceTimersByTimeAsync(1000));
+  expect(scrollIndex).not.toHaveBeenCalled();
+  expect(screen.getByLabelText('Instructions for Sova Studio Gallery')).toHaveDisplayValue('');
+  // Validation is still available when explicitly requested again.
+  await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
+  await act(() => jest.advanceTimersByTimeAsync(100));
+  expect(scrollIndex).toHaveBeenCalledTimes(1);
+});

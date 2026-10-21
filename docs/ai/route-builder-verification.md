@@ -18,7 +18,7 @@ export npm_config_cache=/private/tmp/route-builder-npm-cache
 | Команда | Фактический результат |
 |---|---|
 | `npm test -- --runInBand __tests__/route-builder/flow.test.tsx` | Exit 0; 1 suite, 3/3 tests |
-| `npm test -- --runInBand` | Exit 0; 8 suites, 154/154 tests; 0 snapshots |
+| `npm test -- --runInBand` | Exit 0; 8 suites, 156/156 tests; 0 snapshots |
 | `npm run typecheck` | Exit 0 после исправления типов новых файлов |
 | `npm run lint -- --no-cache` | Exit 0, без ошибок/предупреждений, max-warnings 0 |
 | `git diff --check` | Exit 0 |
@@ -68,9 +68,11 @@ export npm_config_cache=/private/tmp/route-builder-npm-cache
 
 ## Исправление по native QA меньшего экрана
 
-Первое Finish на пустом Roma в iPhone 17e показало дефект: длинный заголовок занял верх списка, часть поля и ошибка оказались ниже viewport, под footer ([до исправления](native/small-keyboard-before.png)). Footer находился над клавиатурой; ошибочной была прокрутка к началу карточки. Теперь карточка сообщает измеренный y поля, Finish выравнивает редактор вместо заголовка, а изменение viewport после появления клавиатуры повторяет выравнивание. Ввод/навигация отменяют повторный focus.
+Первое Finish на пустом Roma в iPhone 17e показало дефект: длинный заголовок занял верх списка, часть поля и ошибка оказались ниже viewport, под footer ([до исправления](native/small-keyboard-before.png)). Footer находился над клавиатурой; ошибочной была прокрутка к началу карточки. Теперь карточка сообщает измеренный y поля, Finish выравнивает редактор вместо заголовка, а изменение viewport после появления клавиатуры повторяет выравнивание. Пользовательский drag, ввод и навигация отменяют повторный focus.
 
-Регрессионный тест с реальным Router/FlatList и заданными native layout events воспроизвёл отсутствие offset (10 passed / 1 failed), затем прошёл (11/11). Он проверяет offset для поля ниже длинного заголовка, повтор после сужения viewport и отмену после ввода. После Back → Continue на свежем Instructions первое Finish автоматически сфокусировало Roma с программной клавиатурой: весь input, inline error, counter/Clear all, Remove и footer видны выше клавиатуры ([после исправления](native/small-keyboard-fixed.png)). Native-перепроверка пройдена контроллером. Общая suite после исправления — 154 tests; финальные результаты команд отражены в таблице выше.
+Регрессионный тест с реальным Router/FlatList и заданными native layout events воспроизвёл отсутствие offset (10 passed / 1 failed), затем прошёл (11/11). Он проверяет offset для поля ниже длинного заголовка, повтор после сужения viewport и отмену после ввода. После Back → Continue на свежем Instructions первое Finish автоматически сфокусировало Roma с программной клавиатурой: весь input, inline error, counter/Clear all, Remove и footer видны выше клавиатуры ([после исправления](native/small-keyboard-fixed.png)). Native-перепроверка пройдена контроллером. Общая suite после последующего lifecycle-исправления — 156 tests; финальные результаты команд отражены в таблице выше.
+
+Scoped re-review нашёл регрессию: после успешного focus target оставался активным, поэтому drag для скрытия клавиатуры до ввода мог вызвать прокрутку/refocus при расширении viewport. `onScrollBeginDrag` теперь отменяет target и queued timer до изменения layout. Два регрессионных случая (с queued realignment и без него) сначала упали: 11 passed / 2 failed, затем прошли: 13/13. Повторное явное Finish по-прежнему запускает validation focus; прежний тест первого keyboard-open alignment также проходит. Эта проверка автоматическая; native drag не заявлен проверенным.
 
 ## Сравнение ключевых состояний с HTML
 
