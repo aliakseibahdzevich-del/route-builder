@@ -18,7 +18,7 @@ export npm_config_cache=/private/tmp/route-builder-npm-cache
 | Команда | Фактический результат |
 |---|---|
 | `npm test -- --runInBand __tests__/route-builder/flow.test.tsx` | Exit 0; 1 suite, 3/3 tests |
-| `npm test -- --runInBand` | Exit 0; 8 suites, 153/153 tests; 0 snapshots |
+| `npm test -- --runInBand` | Exit 0; 8 suites, 154/154 tests; 0 snapshots |
 | `npm run typecheck` | Exit 0 после исправления типов новых файлов |
 | `npm run lint -- --no-cache` | Exit 0, без ошибок/предупреждений, max-warnings 0 |
 | `git diff --check` | Exit 0 |
@@ -40,7 +40,7 @@ export npm_config_cache=/private/tmp/route-builder-npm-cache
 
 ## Native evidence контроллера
 
-Устройство: **iPhone 17 Pro Max Simulator, iOS 26.4**, Expo Go SDK 58. Физический iPhone не проверялся. Источник этапов — [SDD ledger](route-builder-sdd-ledger.md).
+Устройства: **iPhone 17 Pro Max Simulator, iOS 26.4**, Expo Go SDK 58; для меньшего экрана — **iPhone 17e Simulator, iOS 26.4**, официальный Expo Go 58.0.5. Физический iPhone не проверялся. Источник этапов — [SDD ledger](route-builder-sdd-ledger.md).
 
 | Проверка | Наблюдение |
 |---|---|
@@ -54,10 +54,18 @@ export npm_config_cache=/private/tmp/route-builder-npm-cache
 | API недоступен перед POST | Контроллер остановил owned mock перед Finish: показаны `Route creation could not be confirmed. Retrying may create a duplicate.` и Retry anyway; оба текста и количества сохранились |
 | Явный повтор и успех | После старта неизменённого `mock/server.js` health показал requests=1; native Retry anyway с `clickCount:2` показал Route created / `rt_2000`. Следующий health requests=3: между двумя health выполнен ровно один POST |
 | Завершение | После успеха tabs disabled; Start new route вернул Stops, 0 packages / 0 stops, Continue disabled, выбор очищен |
+| Меньший экран и неизвестный лимит | iPhone 17e: длинный Roma переносится; Bluebell с null-лимитом 1→11, плюс остаётся enabled; Save даёт 12 packages / 2 stops, Instructions показывает Bluebell11 |
+| Удаление последней карточки | На iPhone 17e удаление Roma, затем Bluebell возвращает пустой Stops, 0 packages / 0 stops, Continue disabled |
 
 Финальный native flow выполнен контроллером 2026-10-21 примерно 12:36–12:41 UTC после восстановления CUA binding. Артефакты: [Stops](native/stops.png), [inline error с клавиатурой](native/instructions-error.png), [состояние при возобновлении](native/resume-state.png), [неподтверждённый результат](native/submission-error.png), [Route created / rt_2000](native/route-created.png). Это скриншоты, не видео. Во время HMR Expo Go однажды сообщил missing ExpoAsset/Constants; полный Reload восстановил работу без изменения зависимостей.
 
 [HTTP chaos probe](native/mock-chaos.json) зафиксировал 500, 503 с Retry-After 2 и 429 на `/health` с Retry-After 59. Это запросы к исходному mock с глобальным счётчиком, **не native-доказательство восстановления UI**. Health запрос в таблице команд относится к исходному процессу mock; после перезапуска счётчик начался заново.
+
+## Исправление по native QA меньшего экрана
+
+Первое Finish на пустом Roma в iPhone 17e показало дефект: длинный заголовок занял верх списка, часть поля и ошибка оказались ниже viewport, под footer ([до исправления](native/small-keyboard-before.png)). Footer находился над клавиатурой; ошибочной была прокрутка к началу карточки. Теперь карточка сообщает измеренный y поля, Finish выравнивает редактор вместо заголовка, а изменение viewport после появления клавиатуры повторяет выравнивание. Ввод/навигация отменяют повторный focus.
+
+Регрессионный тест с реальным Router/FlatList и заданными native layout events воспроизвёл отсутствие offset (10 passed / 1 failed), затем прошёл (11/11). Он проверяет offset для поля ниже длинного заголовка, повтор после сужения viewport и отмену после ввода. Native-перепроверка исправленного поведения пока ожидается. Общая suite после исправления — 154 tests; финальные результаты команд отражены в таблице выше.
 
 ## Оставшиеся проверки
 
@@ -65,7 +73,7 @@ export npm_config_cache=/private/tmp/route-builder-npm-cache
 
 - native edge-swipe/back-жест, в том числе во время незавершённого POST;
 - реальный обрыв Wi-Fi/сети после начала POST: проверен только API, недоступный **до** отправки; успешный повтор и сохранение draft проверены для этого случая;
-- маленький экран, null-лимит и удаление последней карточки на native;
+- native-перепроверка исправления поля/ошибки с клавиатурой на меньшем экране;
 - фокус на дальнем (>10) ещё не измеренном элементе, полноценный VoiceOver-проход;
 - native UI recovery после 500/503/429 и полное визуальное сравнение с HTML;
 - физический iPhone/LAN-доступ, development binary/EAS build, Android/web QA;

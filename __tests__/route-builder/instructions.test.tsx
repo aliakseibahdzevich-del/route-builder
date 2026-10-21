@@ -144,7 +144,7 @@ it('retries an unmeasured first invalid card and cancels recovery when leaving',
   const scrollOffset = jest.spyOn(FlatList.prototype, 'scrollToOffset');
   await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
   await act(() => jest.advanceTimersByTimeAsync(100));
-  expect(scrollIndex).toHaveBeenLastCalledWith({ index: 1, animated: false, viewPosition: 0 });
+  expect(scrollIndex).toHaveBeenLastCalledWith({ index: 1, animated: false, viewPosition: 0, viewOffset: 0 });
   expect(scrollOffset).toHaveBeenCalled();
   await act(() => jest.advanceTimersByTimeAsync(100));
   expect(scrollIndex).toHaveBeenCalledTimes(2);
@@ -152,4 +152,26 @@ it('retries an unmeasured first invalid card and cancels recovery when leaving',
   expect(view.getPathname()).toBe('/');
   await act(() => jest.advanceTimersByTimeAsync(1000));
   expect(scrollIndex).toHaveBeenCalledTimes(2);
+});
+
+it('reveals the input below a long heading and realigns it when the keyboard shrinks the viewport', async () => {
+  await start();
+  const input = screen.getByLabelText('Instructions for Sova Studio Gallery');
+  // Native layout is the boundary: a wrapped heading puts the input 140pt
+  // below the card top, and the keyboard leaves a 230pt list viewport.
+  await fireEvent(input, 'layout', { nativeEvent: { layout: { x: 0, y: 140, width: 320, height: 112 } } });
+  jest.useFakeTimers();
+  const scrollIndex = jest.spyOn(FlatList.prototype, 'scrollToIndex');
+  await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
+  await act(() => jest.advanceTimersByTimeAsync(100));
+  expect(scrollIndex).toHaveBeenLastCalledWith({ index: 0, animated: false, viewPosition: 0, viewOffset: -140 });
+  scrollIndex.mockClear();
+  await fireEvent(screen.getByLabelText('Stop instructions'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 350, height: 230 } } });
+  await act(() => jest.advanceTimersByTimeAsync(100));
+  expect(scrollIndex).toHaveBeenLastCalledWith({ index: 0, animated: false, viewPosition: 0, viewOffset: -140 });
+  await fireEvent.changeText(input, 'Ring twice');
+  scrollIndex.mockClear();
+  await fireEvent(screen.getByLabelText('Stop instructions'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 350, height: 500 } } });
+  await act(() => jest.advanceTimersByTimeAsync(100));
+  expect(scrollIndex).not.toHaveBeenCalled();
 });

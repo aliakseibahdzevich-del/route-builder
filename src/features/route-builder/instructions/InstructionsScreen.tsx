@@ -17,6 +17,7 @@ export function InstructionsScreen(): ReactElement {
   const disablePrevention = usePreventRemove(locked);
   const list = useRef<FlatList<RouteStop>>(null);
   const inputs = useRef(new Map<string, ComponentRef<typeof TextInput>>());
+  const inputOffsets = useRef(new Map<string, number>());
   const pendingFocus = useRef<string | null>(null);
   const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollFailed = useRef(false);
@@ -40,11 +41,15 @@ export function InstructionsScreen(): ReactElement {
       const index = draft.stops.findIndex(({ stop }) => stop.id === stopId);
       if (index < 0 || list.current === null) return;
       scrollFailed.current = false;
-      list.current.scrollToIndex({ index, animated: false, viewPosition: 0 });
+      // Align the editor, not a potentially tall wrapped card heading. This
+      // leaves room for both the field and its error above the fixed footer.
+      list.current.scrollToIndex({ index, animated: false, viewPosition: 0, viewOffset: 0 - (inputOffsets.current.get(stopId) ?? 0) });
       const input = inputs.current.get(stopId);
       if (!scrollFailed.current && input) {
         input.focus();
-        cancelFocus();
+        // Keep the target until editing/navigation so keyboard-driven viewport
+        // layout changes can realign it after the native focus animation.
+        focusTimer.current = null;
       } else {
         // Unmeasured cells mount after the approximate scroll. Retry with their
         // actual layout before focusing, including cards outside the render window.
@@ -81,6 +86,9 @@ export function InstructionsScreen(): ReactElement {
     <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <FlatList ref={list} data={draft.stops} keyExtractor={item => item.stop.id} extraData={{ attempted, locked }}
         accessibilityLabel="Stop instructions" style={styles.body} contentContainerStyle={styles.content}
+        onLayout={() => {
+          if (pendingFocus.current !== null) focusInvalid(pendingFocus.current);
+        }}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" removeClippedSubviews={false}
         onScrollToIndexFailed={({ index, averageItemLength }) => {
           scrollFailed.current = true;
@@ -88,6 +96,7 @@ export function InstructionsScreen(): ReactElement {
         }}
         renderItem={({ item }) => <InstructionCard item={item} disabled={locked}
           error={attempted ? validation.errorsByStopId[item.stop.id] : undefined}
+          onInputLayout={y => inputOffsets.current.set(item.stop.id, y)}
           inputRef={input => {
             if (input) inputs.current.set(item.stop.id, input);
             else inputs.current.delete(item.stop.id);

@@ -11,10 +11,11 @@ interface InstructionCardProps {
   onChange: (text: string) => void;
   onClear: () => void;
   onRemove: () => void;
+  onInputLayout?: (y: number) => void;
   inputRef?: Ref<ComponentRef<typeof TextInput>>;
 }
 
-export function InstructionCard({ item, error, onChange, onClear, onRemove, inputRef, disabled = false }: InstructionCardProps): ReactElement {
+export function InstructionCard({ item, error, onChange, onClear, onRemove, onInputLayout, inputRef, disabled = false }: InstructionCardProps): ReactElement {
   const [focused, setFocused] = useState(false);
   return <View style={styles.card} testID={`instruction-card-${item.stop.id}`}>
     <View style={[styles.heading, focused && styles.focused]}>
@@ -23,6 +24,7 @@ export function InstructionCard({ item, error, onChange, onClear, onRemove, inpu
     </View>
     <Text style={styles.address}>{item.stop.address}</Text>
     <TextInput ref={inputRef} accessibilityLabel={`Instructions for ${item.stop.name}`}
+      onLayout={event => onInputLayout?.(event.nativeEvent.layout.y)}
       editable={!disabled} accessibilityState={{ disabled }} accessibilityHint={error} multiline maxLength={200}
       placeholder="Special instructions for the driver…" placeholderTextColor={colors.secondary}
       value={item.instructions} onChangeText={onChange} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
