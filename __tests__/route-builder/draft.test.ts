@@ -159,6 +159,28 @@ describe('route draft validation', () => {
       { stop: otherStop, packages: 12, instructions: 'Side door' },
     ] })).toEqual({ canSubmit: true, errorsByStopId: {} });
   });
+
+  it.each(['__proto__', 'constructor', 'toString', 'hasOwnProperty'])(
+    'stores missing-instruction errors for prototype-like stop id %s', (id) => {
+      const validation = validateDraft({ mode: 'multi', stops: [
+        { stop: { ...stop, id }, packages: 1, instructions: '  ' },
+      ] });
+      expect(validation.canSubmit).toBe(false);
+      expect(validation.errorsByStopId[id]).toBe('Add instructions for this stop before finishing');
+      expect(Object.keys(validation.errorsByStopId)).toEqual([id]);
+    },
+  );
+
+  it.each(['__proto__', 'constructor', 'toString', 'hasOwnProperty'])(
+    'has no inherited error for valid stop id %s', (id) => {
+      const validation = validateDraft({ mode: 'multi', stops: [
+        { stop: { ...stop, id }, packages: 1, instructions: 'Reception' },
+      ] });
+      expect(validation.canSubmit).toBe(true);
+      expect(validation.errorsByStopId[id]).toBeUndefined();
+      expect(Object.keys(validation.errorsByStopId)).toEqual([]);
+    },
+  );
 });
 
 describe('shared route draft provider', () => {

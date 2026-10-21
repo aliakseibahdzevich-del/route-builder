@@ -73,7 +73,7 @@ export function draftReducer(draft: RouteDraft, action: DraftAction): RouteDraft
 }
 
 export function validateDraft(draft: RouteDraft): { canSubmit: boolean; errorsByStopId: Record<string, string> } {
-  const errorsByStopId: Record<string, string> = {};
+  const errorsByStopId: Record<string, string> = Object.create(null);
   for (const entry of draft.stops) {
     if (!validPackages(entry.stop, entry.packages)) {
       errorsByStopId[entry.stop.id] = 'Enter a valid package quantity for this stop';
