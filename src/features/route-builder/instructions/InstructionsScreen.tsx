@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   successTitle: { fontSize: 24, fontWeight: '700', color: colors.text, textAlign: 'center' },
   error: { fontSize: 13, lineHeight: 18, color: '#A52D35', textAlign: 'center' },
   disabled: { backgroundColor: colors.disabled },
-  screen: { flex: 1, backgroundColor: colors.instructionsBackground },
+  screen: { flex: 1, backgroundColor: colors.stopsBackground },
   body: { flex: 1 },
   content: { padding: spacing.page, gap: spacing.gap },
   footer: { paddingHorizontal: spacing.page, paddingTop: 12, gap: 4 },

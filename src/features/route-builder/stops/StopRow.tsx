@@ -35,7 +35,7 @@ const styles = StyleSheet.create({
   selection: { flex: 1, paddingVertical: 10, gap: 12, flexDirection: 'row', alignItems: 'center', minHeight: 80 },
   quantityButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 6 },
   quantity: { paddingHorizontal: 10, paddingVertical: 3, borderWidth: 1, borderColor: colors.accent, borderRadius: 20, color: colors.accent, backgroundColor: colors.white, fontSize: 12, fontWeight: '500' },
-  selected: { backgroundColor: colors.card },
+  selected: { backgroundColor: colors.selectedRow },
   pressed: { opacity: 0.75 },
   checkbox: { width: 23, height: 23, borderRadius: 6, borderWidth: 1.5, borderColor: colors.checkbox, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   checked: { backgroundColor: colors.accent, borderColor: colors.accent },

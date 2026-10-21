@@ -36,6 +36,8 @@ it('blank instruction blocks finishing', async () => {
   const { fetcher } = await start();
   await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
   expect(screen.getByText(error)).toBeVisible();
+  expect(within(screen.getByTestId(`instruction-card-${rawStop.id}`)).getByText('!')).toBeVisible();
+  expect(screen.getByLabelText('Instructions for Sova Studio Gallery')).toHaveStyle({ borderColor: '#B6772B' });
   expect(screen.queryByText('Instructions ready')).toBeNull();
   expect(fetcher.mock.calls.every(([, init]) => init?.method !== 'POST')).toBe(true);
 });
@@ -62,7 +64,7 @@ it('dismisses a focused invalid editor on a background tap without reviving it o
   await act(() => jest.advanceTimersByTimeAsync(1000));
   expect(scrollIndex).not.toHaveBeenCalled();
   expect(screen.getByText(error)).toBeVisible();
-  expect(input).toHaveStyle({ borderColor: '#A52D35' });
+  expect(input).toHaveStyle({ borderColor: '#B6772B' });
 
   await fireEvent.changeText(input, 'Ring twice');
   expect(screen.queryByText(error)).toBeNull();

@@ -29,7 +29,10 @@ export function InstructionCard({ item, error, onChange, onClear, onRemove, onIn
       placeholder="Special instructions for the driver…" placeholderTextColor={colors.secondary}
       value={item.instructions} onChangeText={onChange} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
       textAlignVertical="top" selectionColor={colors.accent} style={[styles.input, focused && styles.focused, error && styles.invalid]} />
-    {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
+    {error && <View style={styles.errorRow}>
+      <View style={styles.errorIcon} accessible={false}><Text style={styles.errorIconText}>!</Text></View>
+      <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>
+    </View>}
     <View style={styles.actions}>
       <Text style={styles.counter}>{item.instructions.length}/200</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={`Clear all instructions for ${item.stop.name}`} disabled={disabled} onPress={onClear} style={styles.action}>
@@ -51,8 +54,11 @@ const styles = StyleSheet.create({
   address: { fontSize: 11, lineHeight: 15, color: colors.accent },
   input: { height: 112, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, fontSize: 15, lineHeight: 23, color: colors.text },
   focused: { borderColor: colors.accent },
-  invalid: { borderColor: '#A52D35' },
-  error: { fontSize: 12, lineHeight: 17, color: '#A52D35' },
+  invalid: { borderColor: colors.validation },
+  errorRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  errorIcon: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.validation, alignItems: 'center', justifyContent: 'center' },
+  errorIconText: { fontSize: 14, lineHeight: 18, fontWeight: '700', color: colors.white },
+  error: { flex: 1, fontSize: 12, lineHeight: 17, color: colors.validationText },
   actions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   counter: { fontSize: 12, lineHeight: 16, color: colors.secondary, fontVariant: ['tabular-nums'] },
   action: { minWidth: 44, minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },

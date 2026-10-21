@@ -1,10 +1,12 @@
 export const colors = {
   stopsBackground: '#EEF1F3',
-  instructionsBackground: '#CBD7DD',
   card: '#F7FAFB',
   white: '#FFFFFF',
   accent: '#0D6E76',
   accentSoft: '#E3F0F1',
+  selectedRow: '#DDEDEF',
+  validation: '#B6772B',
+  validationText: '#925719',
   text: '#16232E',
   secondary: '#6B7C8A',
   border: '#DFE5E9',
