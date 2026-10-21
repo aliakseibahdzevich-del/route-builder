@@ -1,18 +1,27 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { useState } from 'react';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { API_BASE_URL } from '@/config/api';
+import { createApiClient } from '@/features/route-builder/api/client';
+import { StopsCatalogProvider } from '@/features/route-builder/api/catalog-provider';
+import { RouteDraftProvider, useRouteDraft } from '@/features/route-builder/state/draft-provider';
+import { colors } from '@/features/route-builder/theme';
 
-SplashScreen.preventAutoHideAsync();
+export default function RootLayout() {
+  const [client] = useState(() => createApiClient(API_BASE_URL));
+  return <RouteDraftProvider client={client}>
+    <StopsCatalogProvider client={client}>
+      <StatusBar style="dark" />
+      <RouteStack />
+    </StopsCatalogProvider>
+  </RouteDraftProvider>;
+}
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
-  return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
-  );
+function RouteStack() {
+  const { submission } = useRouteDraft();
+  return <Stack screenOptions={{ headerShown: false, gestureEnabled: submission.status !== 'submitting' && submission.status !== 'success', contentStyle: { backgroundColor: colors.stopsBackground } }}>
+    <Stack.Screen name="index" />
+    <Stack.Screen name="instructions" />
+  </Stack>;
 }
