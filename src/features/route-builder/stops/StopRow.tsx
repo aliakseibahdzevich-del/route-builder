@@ -4,15 +4,15 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Stop } from '../types';
 import { colors, spacing } from '../theme';
 
-interface Props { stop: Stop; selected: boolean; onPress: () => void }
+interface Props { stop: Stop; selected: boolean; packages?: number; onPress: () => void; onQuantityPress: () => void }
 
-export const StopRow = memo(function StopRow({ stop, selected, onPress }: Props) {
+export const StopRow = memo(function StopRow({ stop, selected, packages, onPress, onQuantityPress }: Props) {
   const words = stop.name.trim().split(/\s+/);
   const initials = words.length > 1 ? `${words[0].charAt(0)}${words[words.length - 1].charAt(0)}` : stop.name.slice(0, 2);
   const avatarColor = colors.avatar[stop.id.split('').reduce((sum, c) => sum + c.charCodeAt(0), 0) % colors.avatar.length];
-  return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected }}
+  return <View style={[styles.row, selected && styles.selected]}><Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected }}
     accessibilityLabel={`${stop.name}, ${stop.address}, ${stop.phone}`} onPress={onPress}
-    style={({ pressed }) => [styles.row, selected && styles.selected, pressed && styles.pressed]}>
+    style={({ pressed }) => [styles.selection, pressed && styles.pressed]}>
     <View style={[styles.checkbox, selected && styles.checked]} accessible={false}>
       {selected && <Text style={styles.checkmark}>✓</Text>}
     </View>
@@ -22,11 +22,19 @@ export const StopRow = memo(function StopRow({ stop, selected, onPress }: Props)
       <Text style={styles.address}>{stop.address}</Text>
       <Text style={styles.phone}>{stop.phone}</Text>
     </View>
-  </Pressable>;
+  </Pressable>
+    {selected && <Pressable accessibilityRole="button" accessibilityLabel={`Edit packages for ${stop.name}`}
+      onPress={onQuantityPress} style={styles.quantityButton}>
+      <Text style={styles.quantity}>{packages}×</Text>
+    </Pressable>}
+  </View>;
 });
 
 const styles = StyleSheet.create({
-  row: { paddingHorizontal: spacing.page, paddingVertical: 10, gap: 12, flexDirection: 'row', alignItems: 'center', minHeight: 80, backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.border },
+  row: { paddingHorizontal: spacing.page, flexDirection: 'row', alignItems: 'center', minHeight: 80, backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.border },
+  selection: { flex: 1, paddingVertical: 10, gap: 12, flexDirection: 'row', alignItems: 'center', minHeight: 80 },
+  quantityButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 6 },
+  quantity: { paddingHorizontal: 10, paddingVertical: 3, borderWidth: 1, borderColor: colors.accent, borderRadius: 20, color: colors.accent, backgroundColor: colors.white, fontSize: 12, fontWeight: '500' },
   selected: { backgroundColor: colors.card },
   pressed: { opacity: 0.75 },
   checkbox: { width: 23, height: 23, borderRadius: 6, borderWidth: 1.5, borderColor: colors.checkbox, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },

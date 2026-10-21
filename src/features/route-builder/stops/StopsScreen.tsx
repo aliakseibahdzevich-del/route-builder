@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { router } from 'expo-router';
-import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useStopsCatalog } from '../api/catalog-provider';
@@ -9,17 +8,40 @@ import { useRouteDraft } from '../state/draft-provider';
 import { colors, radius, spacing } from '../theme';
 import { filterStops, groupStops } from './filter-stops';
 import { StopRow } from './StopRow';
+import { SelectedStopsBar } from './SelectedStopsBar';
+import { QuantityModal } from './QuantityModal';
+import type { Stop } from '../types';
 
 export function StopsScreen() {
   const { stops, status, retryAt, reload } = useStopsCatalog();
   const { draft, dispatch } = useRouteDraft();
   const [query, setQuery] = useState('');
+  const [quantityStopId, setQuantityStopId] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<'single' | Stop | null>(null);
   const sections = useMemo(() => groupStops(filterStops(stops, query)), [stops, query]);
-  const selected = useMemo(() => new Set(draft.stops.map(({ stop }) => stop.id)), [draft.stops]);
-  const count = draft.stops.length;
+  const selected = useMemo(() => new Map(draft.stops.map(entry => [entry.stop.id, entry])), [draft.stops]);
+  const quantityStop = draft.stops.find(({ stop }) => stop.id === quantityStopId) ?? null;
+  function selectStop(stop: Stop) {
+    if (draft.mode === 'single' && !selected.has(stop.id) && draft.stops[0]?.instructions.length > 0) {
+      setConfirmation(stop);
+    } else {
+      dispatch({ type: 'selectStop', stop });
+    }
+  }
   const retryDisabled = retryAt !== null;
   return <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
     <RouteHeader current="stops" />
+    <View style={styles.modes}>
+      {(['single', 'multi'] as const).map(mode => <Pressable key={mode} accessibilityRole="button"
+        accessibilityLabel={mode === 'single' ? 'One stop' : 'Multi-stop route'} accessibilityState={{ selected: draft.mode === mode }}
+        onPress={() => {
+          if (mode === 'single' && draft.stops.length > 1) setConfirmation('single');
+          else dispatch({ type: 'setMode', mode });
+        }} style={[styles.mode, draft.mode === mode && styles.activeMode]}>
+        <Text style={[styles.modeTitle, draft.mode === mode && styles.activeModeText]}>{mode === 'single' ? 'One stop' : 'Multi-stop route'}</Text>
+        <Text style={[styles.modeSubtitle, draft.mode === mode && styles.activeModeText]}>{mode === 'single' ? 'Single delivery' : 'Several stops'}</Text>
+      </Pressable>)}
+    </View>
     <View style={styles.searchArea}>
       <View style={styles.search}>
         <TextInput accessibilityLabel="Search stops" placeholder="Search by name, street, or phone"
@@ -39,18 +61,33 @@ export function StopsScreen() {
     <SectionList sections={sections} keyExtractor={stop => stop.id} extraData={selected}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={styles.list}
       renderSectionHeader={({ section }) => <Text style={styles.section}>{section.title}</Text>}
-      renderItem={({ item }) => <StopRow stop={item} selected={selected.has(item.id)} onPress={() => dispatch({ type: 'selectStop', stop: item })} />}
+      renderItem={({ item }) => <StopRow stop={item} selected={selected.has(item.id)} packages={selected.get(item.id)?.packages} onPress={() => selectStop(item)} onQuantityPress={() => setQuantityStopId(item.id)} />}
       ListEmptyComponent={status === 'ready' ? <View style={styles.empty}>
         <Text style={styles.emptyTitle}>{query.trim() ? 'No stop found' : 'No stops available'}</Text>
         <Text style={styles.emptyText}>{query.trim() ? 'Try another name, street, or phone number.' : 'The directory is currently empty.'}</Text>
       </View> : undefined}
     />
-    <SafeAreaView edges={['bottom']} style={styles.footer}>
-      <Pressable accessibilityRole="button" disabled={count === 0} onPress={() => router.push('/instructions')}
-        style={({ pressed }) => [styles.continue, count === 0 && styles.disabled, pressed && styles.pressed]}>
-        <Text style={[styles.continueText, count === 0 && styles.disabledText]}>Continue ({count} {count === 1 ? 'stop' : 'stops'})</Text>
-      </Pressable>
-    </SafeAreaView>
+    <SelectedStopsBar />
+    <QuantityModal stop={quantityStop} onClose={() => setQuantityStopId(null)} onSave={packages => {
+      if (quantityStop !== null) dispatch({ type: 'setPackages', stopId: quantityStop.stop.id, packages });
+      setQuantityStopId(null);
+    }} />
+    {confirmation !== null && <Modal transparent animationType="fade" onRequestClose={() => setConfirmation(null)}>
+      <SafeAreaView style={styles.overlay}>
+        <View style={styles.dialog} accessibilityViewIsModal onAccessibilityEscape={() => setConfirmation(null)}>
+          <Text style={styles.dialogTitle}>{confirmation === 'single' ? 'Keep only the first stop?' : 'Replace this stop?'}</Text>
+          <Text style={styles.secondary}>{confirmation === 'single'
+            ? 'The first stop will keep its packages and instructions. Other stops will be removed.'
+            : 'The current stop and its instructions will be removed.'}</Text>
+          <Pressable accessibilityRole="button" style={styles.confirm} onPress={() => {
+            if (confirmation === 'single') dispatch({ type: 'setMode', mode: 'single' });
+            else dispatch({ type: 'selectStop', stop: confirmation });
+            setConfirmation(null);
+          }}><Text style={styles.retryText}>{confirmation === 'single' ? 'Keep first stop' : 'Replace stop'}</Text></Pressable>
+          <Pressable accessibilityRole="button" style={styles.cancel} onPress={() => setConfirmation(null)}><Text style={styles.modeTitle}>Cancel</Text></Pressable>
+        </View>
+      </SafeAreaView>
+    </Modal>}
   </SafeAreaView>;
 }
 
@@ -74,10 +111,16 @@ const styles = StyleSheet.create({
   empty: { paddingHorizontal: 24, paddingVertical: 46, alignItems: 'center', gap: 4 },
   emptyTitle: { fontSize: 16, lineHeight: 22, fontWeight: '700', color: colors.text },
   emptyText: { fontSize: 13, lineHeight: 18, color: colors.secondary, textAlign: 'center' },
-  footer: { paddingHorizontal: spacing.page, paddingTop: 12, paddingBottom: 12, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.white },
-  continue: { minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: radius.button, backgroundColor: colors.accent },
-  continueText: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: colors.white },
+  modes: { marginHorizontal: spacing.page, marginTop: 12, padding: 4, flexDirection: 'row', borderWidth: 1, borderColor: colors.border, borderRadius: radius.button, backgroundColor: colors.white },
+  mode: { flex: 1, minHeight: 52, paddingHorizontal: 8, paddingVertical: 7, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
+  activeMode: { backgroundColor: colors.accent },
+  modeTitle: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  modeSubtitle: { fontSize: 11, lineHeight: 15, color: colors.secondary, textAlign: 'center' },
+  activeModeText: { color: colors.white },
+  overlay: { flex: 1, padding: spacing.page, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(10,25,35,0.25)' },
+  dialog: { width: 320, maxWidth: '100%', padding: 20, gap: 12, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },
+  dialogTitle: { fontSize: 18, lineHeight: 24, fontWeight: '700', color: colors.text },
+  confirm: { minHeight: 44, padding: 10, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+  cancel: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.button, borderWidth: 1, borderColor: colors.border },
   disabled: { backgroundColor: colors.disabled },
-  disabledText: { color: colors.disabledText },
-  pressed: { opacity: 0.75 },
 });
