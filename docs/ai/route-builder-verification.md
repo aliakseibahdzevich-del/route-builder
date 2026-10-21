@@ -11,7 +11,7 @@ export PATH=/private/tmp/node-v24.3.0-darwin-arm64/bin:$PATH
 export npm_config_cache=/private/tmp/route-builder-npm-cache
 ```
 
-Это пути текущей среды; для воспроизведения достаточно установленного Node 24 LTS и команд из [README](../../README.md). Mock на `localhost:4000` и Metro на `8082` запущены контроллером; Task 7 их не перезапускал. `mock/server.js` — неизменённая копия предоставленного файла, без дополнительных зависимостей. Каталоги `ios/`/`android/` не создавались.
+Это пути текущей среды; для воспроизведения достаточно установленного Node 24 LTS и команд из [README](../../README.md). Mock на `localhost:4000` и Metro на `8082` управляются контроллером; исполнитель Task 7 их не перезапускал. Для native QA контроллер временно остановил и затем запустил неизменённый mock (текущая session `12438`). `mock/server.js` — неизменённая копия предоставленного файла, без дополнительных зависимостей. Каталоги `ios/`/`android/` не создавались.
 
 ## Выполненные команды
 
@@ -49,18 +49,23 @@ export npm_config_cache=/private/tmp/route-builder-npm-cache
 | Количество | Sova 1→6; плюс недоступен на max 6; Save обновил chip/header; AX label содержит `Package quantity: 6` |
 | One stop / Cancel | После двух выборов Cancel оставил оба и количество Sova 6 |
 | Инструкции и клавиатура | Четыре карточки, программная клавиатура; Finish последовательно фокусировал пустую вторую, третью и последнюю четвёртую карточку. Поле, ошибка и footer видны над клавиатурой; counters 19/200, 14/200, 20/200 |
+| Телефон и длинное имя | Поиск `0100` нашёл Roma Pizza: полное имя перенеслось, адрес/телефон видны; `0808` нашёл Pharmacy |
+| Полный flow и сохранение | Выбраны Roma, Sova и Pharmacy; Pharmacy 1→2 Save, итог 4 packages / 3 stops. Тексты `Use north elevator.` (19), `Ring reception.` (15), `Use side entrance.` (18) и количество сохранились через Back to Stops → Continue; удаление Roma дало 3 packages / 2 stops |
+| API недоступен перед POST | Контроллер остановил owned mock перед Finish: показаны `Route creation could not be confirmed. Retrying may create a duplicate.` и Retry anyway; оба текста и количества сохранились |
+| Явный повтор и успех | После старта неизменённого `mock/server.js` health показал requests=1; native Retry anyway с `clickCount:2` показал Route created / `rt_2000`. Следующий health requests=3: между двумя health выполнен ровно один POST |
+| Завершение | После успеха tabs disabled; Start new route вернул Stops, 0 packages / 0 stops, Continue disabled, выбор очищен |
 
-Артефакты: [Stops](native/stops.png), [inline error с клавиатурой](native/instructions-error.png), [состояние при возобновлении](native/resume-state.png). Это отдельные состояния, а не запись полного создания маршрута. Во время HMR Expo Go однажды сообщил missing ExpoAsset/Constants; полный Reload восстановил работу без изменения зависимостей.
+Финальный native flow выполнен контроллером 2026-10-21 примерно 12:36–12:41 UTC после восстановления CUA binding. Артефакты: [Stops](native/stops.png), [inline error с клавиатурой](native/instructions-error.png), [состояние при возобновлении](native/resume-state.png), [неподтверждённый результат](native/submission-error.png), [Route created / rt_2000](native/route-created.png). Это скриншоты, не видео. Во время HMR Expo Go однажды сообщил missing ExpoAsset/Constants; полный Reload восстановил работу без изменения зависимостей.
 
-[HTTP chaos probe](native/mock-chaos.json) зафиксировал 500, 503 с Retry-After 2 и 429 на `/health` с Retry-After 59. Это запросы к исходному mock с глобальным счётчиком, **не native-доказательство восстановления UI**. Финальный health запрос добавил один запрос к этому счётчику.
+[HTTP chaos probe](native/mock-chaos.json) зафиксировал 500, 503 с Retry-After 2 и 429 на `/health` с Retry-After 59. Это запросы к исходному mock с глобальным счётчиком, **не native-доказательство восстановления UI**. Health запрос в таблице команд относится к исходному процессу mock; после перезапуска счётчик начался заново.
 
 ## Оставшиеся проверки
 
-CUA после прерывания видит запущенный Simulator, но доступ к окну возвращает `cgWindowNotFound`; контроллер повторно подтвердил блокер. Поэтому не заявлены выполненными:
+Первоначальный `cgWindowNotFound` преодолён после подтверждения пользователя, что Simulator открыт, и повторной привязки CUA. Попытка edge-drag позже не выполнилась из-за `noWindowsAvailable`; AX reset после повторной привязки сработал. Остаются непроверенными:
 
-- полный native поток POST → success/ID и Start new route; двойной тап и возврат жестом во время POST;
-- отключение сети во время POST, неизвестный исход, сохранение draft и ручное повторение на native;
-- маленький экран, длинный Roma Pizza, телефонный поиск, null-лимит, удаление последней карточки на native;
+- native edge-swipe/back-жест, в том числе во время незавершённого POST;
+- реальный обрыв Wi-Fi/сети после начала POST: проверен только API, недоступный **до** отправки; успешный повтор и сохранение draft проверены для этого случая;
+- маленький экран, null-лимит и удаление последней карточки на native;
 - фокус на дальнем (>10) ещё не измеренном элементе, полноценный VoiceOver-проход;
 - native UI recovery после 500/503/429 и полное визуальное сравнение с HTML;
 - физический iPhone/LAN-доступ, development binary/EAS build, Android/web QA;
