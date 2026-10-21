@@ -7,7 +7,8 @@ import { useRouteDraft } from '../state/draft-provider';
 import { colors, radius, spacing } from '../theme';
 
 export function SelectedStopsBar(): ReactElement {
-  const { draft, dispatch } = useRouteDraft();
+  const { draft, dispatch, submission, isLocked } = useRouteDraft();
+  const locked = submission.status === 'submitting' || submission.status === 'success';
   const count = draft.stops.length;
   return <SafeAreaView edges={['bottom']} style={styles.footer}>
     {count > 0 && <ScrollView horizontal accessibilityLabel="Selected stops" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -16,13 +17,13 @@ export function SelectedStopsBar(): ReactElement {
         <View style={styles.chipActions}>
           <Text style={styles.quantity}>{packages}×</Text>
           <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${stop.name} from route`}
-            onPress={() => dispatch({ type: 'removeStop', stopId: stop.id })} style={styles.remove}><Text style={styles.removeText}>×</Text></Pressable>
+            disabled={locked} onPress={() => dispatch({ type: 'removeStop', stopId: stop.id })} style={styles.remove}><Text style={styles.removeText}>×</Text></Pressable>
         </View>
       </View>)}
     </ScrollView>}
-    <Pressable accessibilityRole="button" disabled={count === 0} onPress={() => router.push('/instructions')}
-      style={({ pressed }) => [styles.continue, count === 0 && styles.disabled, pressed && styles.pressed]}>
-      <Text style={[styles.continueText, count === 0 && styles.disabledText]}>Continue ({count} {count === 1 ? 'stop' : 'stops'})</Text>
+    <Pressable accessibilityRole="button" disabled={count === 0 || locked} onPress={() => { if (!isLocked()) router.push('/instructions'); }}
+      style={({ pressed }) => [styles.continue, (count === 0 || locked) && styles.disabled, pressed && styles.pressed]}>
+      <Text style={[styles.continueText, (count === 0 || locked) && styles.disabledText]}>Continue ({count} {count === 1 ? 'stop' : 'stops'})</Text>
     </Pressable>
   </SafeAreaView>;
 }

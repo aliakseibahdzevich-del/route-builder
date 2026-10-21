@@ -28,7 +28,7 @@ function Controls() {
 function wrapper(fetcher: ReturnType<typeof fetchMock>) {
   const client = createApiClient('http://test', fetcher);
   return function Providers({ children }: PropsWithChildren) {
-    return <SafeAreaProvider initialMetrics={metrics}><RouteDraftProvider><StopsCatalogProvider client={client}>{children}</StopsCatalogProvider></RouteDraftProvider></SafeAreaProvider>;
+    return <SafeAreaProvider initialMetrics={metrics}><RouteDraftProvider client={client}><StopsCatalogProvider client={client}>{children}</StopsCatalogProvider></RouteDraftProvider></SafeAreaProvider>;
   };
 }
 

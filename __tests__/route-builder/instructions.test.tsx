@@ -96,16 +96,18 @@ it('keeps instructions and quantity when returning to Stops and reopening Instru
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
 
-it('valid local instructions show ready without creating a route, and edits clear that result', async () => {
+it('confirmed failure preserves editable instructions, and clearing them restores local validation', async () => {
   const { fetcher } = await start();
+  fetcher.mockImplementation(async () => new Response(JSON.stringify({ fields: { stops: 'Stop unavailable' } }), { status: 422 }));
   await fireEvent.changeText(screen.getByLabelText('Instructions for Sova Studio Gallery'), 'Ring twice');
   await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
-  expect(screen.getByText('Instructions ready')).toBeVisible();
-  expect(fetcher.mock.calls.every(([, init]) => init?.method !== 'POST')).toBe(true);
+  expect(await screen.findByText('Stop unavailable')).toBeVisible();
+  expect(screen.getByDisplayValue('Ring twice')).toBeVisible();
+  expect(fetcher.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
   await fireEvent.press(screen.getByRole('button', { name: /Clear all/ }));
-  expect(screen.queryByText('Instructions ready')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
   expect(screen.getByText(error)).toBeVisible();
+  expect(fetcher.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
 });
 
 it('redirects an empty Instructions deep link to Stops', async () => {
@@ -115,15 +117,21 @@ it('redirects an empty Instructions deep link to Stops', async () => {
 });
 
 it('validates and edits stops with object-prototype names as IDs safely', async () => {
-  await start([{ ...rawStop, id: '__proto__' }, { ...otherStop, id: 'constructor' }]);
+  const { fetcher } = await start([{ ...rawStop, id: '__proto__' }, { ...otherStop, id: 'constructor' }]);
   expect(screen.queryByText(error)).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
   expect(screen.getAllByText(error)).toHaveLength(2);
   await fireEvent.changeText(screen.getByLabelText('Instructions for Sova Studio Gallery'), 'Side door');
   expect(screen.getAllByText(error)).toHaveLength(1);
   await fireEvent.changeText(screen.getByLabelText('Instructions for Tal Optic'), 'Ring twice');
+  expect(screen.queryByText(error)).toBeNull();
+  fetcher.mockImplementation(async () => new Response(JSON.stringify({ id: 'route-prototype', status: 'draft', stops: [
+    { stop_id: '__proto__', packages: 1, instructions: 'Side door' },
+    { stop_id: 'constructor', packages: 1, instructions: 'Ring twice' },
+  ] }), { status: 201 }));
   await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
-  expect(screen.getByText('Instructions ready')).toBeVisible();
+  expect(await screen.findByText('Route created')).toBeVisible();
+  expect(screen.getByText('route-prototype')).toBeVisible();
 });
 
 it('retries an unmeasured first invalid card and cancels recovery when leaving', async () => {

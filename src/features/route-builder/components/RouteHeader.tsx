@@ -5,7 +5,7 @@ import { useRouteDraft } from '../state/draft-provider';
 import { colors, spacing } from '../theme';
 
 export function RouteHeader({ current }: { current: 'stops' | 'instructions' }) {
-  const { draft } = useRouteDraft();
+  const { draft, submission, isLocked } = useRouteDraft();
   const count = draft.stops.length;
   const packages = draft.stops.reduce((sum, stop) => sum + stop.packages, 0);
   return <View>
@@ -19,10 +19,10 @@ export function RouteHeader({ current }: { current: 'stops' | 'instructions' }) 
     <View style={styles.steps}>
       {(['stops', 'instructions'] as const).map(step => {
         const selected = current === step;
-        const disabled = step === 'instructions' && count === 0;
+        const disabled = submission.status === 'submitting' || submission.status === 'success' || (step === 'instructions' && count === 0);
         return <Pressable key={step} accessibilityRole="button" accessibilityState={{ selected, disabled }}
           disabled={disabled} onPress={() => {
-            if (selected) return;
+            if (selected || isLocked()) return;
             if (step === 'stops') router.dismissTo('/');
             else router.push('/instructions');
           }} style={[styles.step, selected && styles.activeStep]}>

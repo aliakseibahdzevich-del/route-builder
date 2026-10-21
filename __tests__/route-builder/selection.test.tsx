@@ -18,7 +18,7 @@ function DraftControls() {
   return <><Text testID="draft">{JSON.stringify(draft)}</Text><Pressable accessibilityRole="button" onPress={() => dispatch({ type: 'setInstructions', stopId: sova.id, text: 'Ring bell' })}><Text>Write instructions</Text></Pressable></>;
 }
 function Providers({ children }: PropsWithChildren) {
-  return <SafeAreaProvider initialMetrics={metrics}><RouteDraftProvider>{children}</RouteDraftProvider></SafeAreaProvider>;
+  return <SafeAreaProvider initialMetrics={metrics}><RouteDraftProvider client={createApiClient('http://test')}>{children}</RouteDraftProvider></SafeAreaProvider>;
 }
 function draft(): RouteDraft { return JSON.parse(screen.getByTestId('draft').props.children); }
 async function setup() {

@@ -14,7 +14,8 @@ import type { Stop } from '../types';
 
 export function StopsScreen() {
   const { stops, status, retryAt, reload } = useStopsCatalog();
-  const { draft, dispatch } = useRouteDraft();
+  const { draft, dispatch, submission, isLocked } = useRouteDraft();
+  const locked = submission.status === 'submitting' || submission.status === 'success';
   const [query, setQuery] = useState('');
   const [quantityStopId, setQuantityStopId] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<'single' | Stop | null>(null);
@@ -22,6 +23,7 @@ export function StopsScreen() {
   const selected = useMemo(() => new Map(draft.stops.map(entry => [entry.stop.id, entry])), [draft.stops]);
   const quantityStop = draft.stops.find(({ stop }) => stop.id === quantityStopId) ?? null;
   function selectStop(stop: Stop) {
+    if (isLocked()) return;
     if (draft.mode === 'single' && !selected.has(stop.id) && draft.stops[0]?.instructions.length > 0) {
       setConfirmation(stop);
     } else {
@@ -33,8 +35,9 @@ export function StopsScreen() {
     <RouteHeader current="stops" />
     <View style={styles.modes}>
       {(['single', 'multi'] as const).map(mode => <Pressable key={mode} accessibilityRole="button"
-        accessibilityLabel={mode === 'single' ? 'One stop' : 'Multi-stop route'} accessibilityState={{ selected: draft.mode === mode }}
+        accessibilityLabel={mode === 'single' ? 'One stop' : 'Multi-stop route'} disabled={locked} accessibilityState={{ selected: draft.mode === mode, disabled: locked }}
         onPress={() => {
+          if (isLocked()) return;
           if (mode === 'single' && draft.stops.length > 1) setConfirmation('single');
           else dispatch({ type: 'setMode', mode });
         }} style={[styles.mode, draft.mode === mode && styles.activeMode]}>
@@ -45,7 +48,7 @@ export function StopsScreen() {
     <View style={styles.searchArea}>
       <View style={styles.search}>
         <TextInput accessibilityLabel="Search stops" placeholder="Search by name, street, or phone"
-          placeholderTextColor={colors.secondary} value={query} onChangeText={setQuery}
+          editable={!locked} placeholderTextColor={colors.secondary} value={query} onChangeText={setQuery}
           autoCorrect={false} returnKeyType="search" style={styles.input} />
         {query.length > 0 ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} style={styles.searchAction}>
           <Text style={styles.searchIcon}>×</Text>
@@ -61,18 +64,18 @@ export function StopsScreen() {
     <SectionList sections={sections} keyExtractor={stop => stop.id} extraData={selected}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={styles.list}
       renderSectionHeader={({ section }) => <Text style={styles.section}>{section.title}</Text>}
-      renderItem={({ item }) => <StopRow stop={item} selected={selected.has(item.id)} packages={selected.get(item.id)?.packages} onPress={() => selectStop(item)} onQuantityPress={() => setQuantityStopId(item.id)} />}
+      renderItem={({ item }) => <StopRow disabled={locked} stop={item} selected={selected.has(item.id)} packages={selected.get(item.id)?.packages} onPress={() => selectStop(item)} onQuantityPress={() => { if (!isLocked()) setQuantityStopId(item.id); }} />}
       ListEmptyComponent={status === 'ready' ? <View style={styles.empty}>
         <Text style={styles.emptyTitle}>{query.trim() ? 'No stop found' : 'No stops available'}</Text>
         <Text style={styles.emptyText}>{query.trim() ? 'Try another name, street, or phone number.' : 'The directory is currently empty.'}</Text>
       </View> : undefined}
     />
     <SelectedStopsBar />
-    <QuantityModal stop={quantityStop} onClose={() => setQuantityStopId(null)} onSave={packages => {
+    <QuantityModal stop={locked ? null : quantityStop} onClose={() => setQuantityStopId(null)} onSave={packages => {
       if (quantityStop !== null) dispatch({ type: 'setPackages', stopId: quantityStop.stop.id, packages });
       setQuantityStopId(null);
     }} />
-    {confirmation !== null && <Modal transparent animationType="fade" onRequestClose={() => setConfirmation(null)}>
+    {!locked && confirmation !== null && <Modal transparent animationType="fade" onRequestClose={() => setConfirmation(null)}>
       <SafeAreaView style={styles.overlay}>
         <View style={styles.dialog} accessibilityViewIsModal onAccessibilityEscape={() => setConfirmation(null)}>
           <Text style={styles.dialogTitle}>{confirmation === 'single' ? 'Keep only the first stop?' : 'Replace this stop?'}</Text>

@@ -4,13 +4,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Stop } from '../types';
 import { colors, spacing } from '../theme';
 
-interface Props { stop: Stop; selected: boolean; packages?: number; onPress: () => void; onQuantityPress: () => void }
+interface Props { disabled?: boolean; stop: Stop; selected: boolean; packages?: number; onPress: () => void; onQuantityPress: () => void }
 
-export const StopRow = memo(function StopRow({ stop, selected, packages, onPress, onQuantityPress }: Props) {
+export const StopRow = memo(function StopRow({ disabled = false, stop, selected, packages, onPress, onQuantityPress }: Props) {
   const words = stop.name.trim().split(/\s+/);
   const initials = words.length > 1 ? `${words[0].charAt(0)}${words[words.length - 1].charAt(0)}` : stop.name.slice(0, 2);
   const avatarColor = colors.avatar[stop.id.split('').reduce((sum, c) => sum + c.charCodeAt(0), 0) % colors.avatar.length];
-  return <View style={[styles.row, selected && styles.selected]}><Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected }}
+  return <View style={[styles.row, selected && styles.selected]}><Pressable accessibilityRole="checkbox" disabled={disabled} accessibilityState={{ checked: selected, disabled }}
     accessibilityLabel={`${stop.name}, ${stop.address}, ${stop.phone}`} onPress={onPress}
     style={({ pressed }) => [styles.selection, pressed && styles.pressed]}>
     <View style={[styles.checkbox, selected && styles.checked]} accessible={false}>
@@ -24,7 +24,7 @@ export const StopRow = memo(function StopRow({ stop, selected, packages, onPress
     </View>
   </Pressable>
     {selected && <Pressable accessibilityRole="button" accessibilityLabel={`Edit packages for ${stop.name}`}
-      onPress={onQuantityPress} style={styles.quantityButton}>
+      disabled={disabled} onPress={onQuantityPress} style={styles.quantityButton}>
       <Text style={styles.quantity}>{packages}×</Text>
     </Pressable>}
   </View>;

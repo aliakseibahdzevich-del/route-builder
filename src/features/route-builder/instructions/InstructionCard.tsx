@@ -6,6 +6,7 @@ import type { RouteStop } from '../types';
 
 interface InstructionCardProps {
   item: RouteStop;
+  disabled?: boolean;
   error?: string;
   onChange: (text: string) => void;
   onClear: () => void;
@@ -13,7 +14,7 @@ interface InstructionCardProps {
   inputRef?: Ref<ComponentRef<typeof TextInput>>;
 }
 
-export function InstructionCard({ item, error, onChange, onClear, onRemove, inputRef }: InstructionCardProps): ReactElement {
+export function InstructionCard({ item, error, onChange, onClear, onRemove, inputRef, disabled = false }: InstructionCardProps): ReactElement {
   const [focused, setFocused] = useState(false);
   return <View style={styles.card} testID={`instruction-card-${item.stop.id}`}>
     <View style={[styles.heading, focused && styles.focused]}>
@@ -22,18 +23,18 @@ export function InstructionCard({ item, error, onChange, onClear, onRemove, inpu
     </View>
     <Text style={styles.address}>{item.stop.address}</Text>
     <TextInput ref={inputRef} accessibilityLabel={`Instructions for ${item.stop.name}`}
-      accessibilityHint={error} multiline maxLength={200}
+      editable={!disabled} accessibilityState={{ disabled }} accessibilityHint={error} multiline maxLength={200}
       placeholder="Special instructions for the driver…" placeholderTextColor={colors.secondary}
       value={item.instructions} onChangeText={onChange} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
       textAlignVertical="top" selectionColor={colors.accent} style={[styles.input, focused && styles.focused, error && styles.invalid]} />
     {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
     <View style={styles.actions}>
       <Text style={styles.counter}>{item.instructions.length}/200</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Clear all instructions for ${item.stop.name}`} onPress={onClear} style={styles.action}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Clear all instructions for ${item.stop.name}`} disabled={disabled} onPress={onClear} style={styles.action}>
         <Text style={styles.actionText}>Clear all</Text>
       </Pressable>
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${item.stop.name} from route`} onPress={onRemove} style={styles.remove}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${item.stop.name} from route`} disabled={disabled} onPress={onRemove} style={styles.remove}>
       <Text style={styles.removeText}>Remove from route</Text>
     </Pressable>
     <Text style={styles.saved}>Saved for this session</Text>

@@ -1,3 +1,5 @@
+import { createElement, type PropsWithChildren } from 'react';
+import { createApiClient } from '@/features/route-builder/api/client';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { stop } from '../fixtures/stops';
@@ -183,10 +185,15 @@ describe('route draft validation', () => {
   );
 });
 
+const client = createApiClient('http://test');
+function DraftWrapper({ children }: PropsWithChildren) {
+  return createElement(RouteDraftProvider, { client }, children);
+}
+
 describe('shared route draft provider', () => {
   it('shares edits between consumers and preserves them across rerenders', async () => {
     const { result, rerender } = await renderHook(() => ({ stopsScreen: useRouteDraft(), instructionsScreen: useRouteDraft() }), {
-      wrapper: RouteDraftProvider,
+      wrapper: DraftWrapper,
     });
     await act(() => result.current.stopsScreen.dispatch({ type: 'selectStop', stop }));
     await act(() => result.current.instructionsScreen.dispatch({ type: 'setInstructions', stopId: stop.id, text: 'Reception' }));
@@ -198,8 +205,8 @@ describe('shared route draft provider', () => {
   });
 
   it('keeps independently mounted sessions isolated', async () => {
-    const first = await renderHook(useRouteDraft, { wrapper: RouteDraftProvider });
-    const second = await renderHook(useRouteDraft, { wrapper: RouteDraftProvider });
+    const first = await renderHook(useRouteDraft, { wrapper: DraftWrapper });
+    const second = await renderHook(useRouteDraft, { wrapper: DraftWrapper });
     await act(() => first.result.current.dispatch({ type: 'selectStop', stop }));
     expect(second.result.current.draft.stops).toEqual([]);
   });

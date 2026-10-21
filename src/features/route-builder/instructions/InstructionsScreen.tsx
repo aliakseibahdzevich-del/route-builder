@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactElement } from 'react';
-import { Redirect, router } from 'expo-router';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Redirect, router, usePreventRemove } from 'expo-router';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RouteHeader } from '../components/RouteHeader';
@@ -11,9 +11,10 @@ import type { RouteStop } from '../types';
 import { InstructionCard } from './InstructionCard';
 
 export function InstructionsScreen(): ReactElement {
-  const { draft, dispatch } = useRouteDraft();
+  const { draft, dispatch, submission, submit, startNewRoute, isLocked } = useRouteDraft();
   const [attempted, setAttempted] = useState(false);
-  const [ready, setReady] = useState(false);
+  const locked = submission.status === 'submitting' || submission.status === 'success';
+  const disablePrevention = usePreventRemove(locked);
   const list = useRef<FlatList<RouteStop>>(null);
   const inputs = useRef(new Map<string, ComponentRef<typeof TextInput>>());
   const pendingFocus = useRef<string | null>(null);
@@ -55,24 +56,37 @@ export function InstructionsScreen(): ReactElement {
   }
 
   function edit(stopId: string, text: string) {
+    if (isLocked()) return;
     cancelFocus();
-    setReady(false);
     dispatch({ type: 'setInstructions', stopId, text });
   }
 
   if (draft.stops.length === 0) return <Redirect href="/" />;
 
+  if (submission.status === 'success') return <SafeAreaView style={styles.screen}>
+    <RouteHeader current="instructions" />
+    <View style={styles.success} accessibilityLiveRegion="polite">
+      <Text style={styles.successTitle}>Route created</Text>
+      <Text style={styles.ready}>{submission.route?.id}</Text>
+      <Pressable accessibilityRole="button" style={styles.finish} onPress={() => {
+        startNewRoute();
+        disablePrevention();
+        router.dismissTo('/');
+      }}><Text style={styles.finishText}>Start new route</Text></Pressable>
+    </View>
+  </SafeAreaView>;
+
   return <SafeAreaView style={styles.screen}>
     <RouteHeader current="instructions" />
     <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <FlatList ref={list} data={draft.stops} keyExtractor={item => item.stop.id} extraData={attempted}
+      <FlatList ref={list} data={draft.stops} keyExtractor={item => item.stop.id} extraData={{ attempted, locked }}
         accessibilityLabel="Stop instructions" style={styles.body} contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" removeClippedSubviews={false}
         onScrollToIndexFailed={({ index, averageItemLength }) => {
           scrollFailed.current = true;
           list.current?.scrollToOffset({ offset: averageItemLength * index, animated: false });
         }}
-        renderItem={({ item }) => <InstructionCard item={item}
+        renderItem={({ item }) => <InstructionCard item={item} disabled={locked}
           error={attempted ? validation.errorsByStopId[item.stop.id] : undefined}
           inputRef={input => {
             if (input) inputs.current.set(item.stop.id, input);
@@ -80,25 +94,33 @@ export function InstructionsScreen(): ReactElement {
           }}
           onChange={text => edit(item.stop.id, text)}
           onClear={() => {
+            if (isLocked()) return;
             cancelFocus();
-            setReady(false);
             dispatch({ type: 'clearInstructions', stopId: item.stop.id });
           }}
           onRemove={() => {
+            if (isLocked()) return;
             cancelFocus();
-            setReady(false);
             dispatch({ type: 'removeStop', stopId: item.stop.id });
           }} />}
       />
       <View style={styles.footer}>
-        {ready && <Text accessibilityLiveRegion="polite" style={styles.ready}>Instructions ready</Text>}
-        <Pressable accessibilityRole="button" style={styles.finish} onPress={() => {
+        {submission.status === 'submitting' && <View accessibilityLiveRegion="polite"><ActivityIndicator color={colors.accent} /><Text style={styles.ready}>Creating route…</Text></View>}
+        {submission.error && <View accessibilityRole="alert" accessibilityLiveRegion="polite">
+          <Text style={styles.error}>{submission.outcomeUnknown
+            ? 'Route creation could not be confirmed. Retrying may create a duplicate.'
+            : submission.error.status === 429 ? 'Please wait before retrying.' : 'Route was not created. Check your details and try again.'}</Text>
+          {submission.error.status === 422 && submission.error.fields?.stops && <Text style={styles.error}>{submission.error.fields.stops}</Text>}
+        </View>}
+        <Pressable accessibilityRole="button" disabled={locked || submission.retryAt !== null} style={[styles.finish, (locked || submission.retryAt !== null) && styles.disabled]} onPress={() => {
+          if (isLocked()) return;
           setAttempted(true);
-          setReady(validation.canSubmit);
           const firstInvalid = draft.stops.find(({ stop }) => validation.errorsByStopId[stop.id] !== undefined);
           if (firstInvalid) focusInvalid(firstInvalid.stop.id);
-        }}><Text style={styles.finishText}>Finish instructions</Text></Pressable>
-        <Pressable accessibilityRole="button" style={styles.back} onPress={() => {
+          else { cancelFocus(); void submit(); }
+        }}><Text style={styles.finishText}>{submission.outcomeUnknown ? 'Retry anyway' : 'Finish instructions'}</Text></Pressable>
+        <Pressable accessibilityRole="button" disabled={locked} style={styles.back} onPress={() => {
+          if (isLocked()) return;
           cancelFocus();
           router.dismissTo('/');
         }}><Text style={styles.backText}>Back to Stops</Text></Pressable>
@@ -108,6 +130,10 @@ export function InstructionsScreen(): ReactElement {
 }
 
 const styles = StyleSheet.create({
+  success: { padding: spacing.page, gap: 16, flex: 1, justifyContent: 'center' },
+  successTitle: { fontSize: 24, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  error: { fontSize: 13, lineHeight: 18, color: '#A52D35', textAlign: 'center' },
+  disabled: { backgroundColor: colors.disabled },
   screen: { flex: 1, backgroundColor: colors.instructionsBackground },
   body: { flex: 1 },
   content: { padding: spacing.page, gap: spacing.gap },
