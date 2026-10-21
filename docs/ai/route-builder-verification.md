@@ -11,7 +11,7 @@ export PATH=/private/tmp/node-v24.3.0-darwin-arm64/bin:$PATH
 export npm_config_cache=/private/tmp/route-builder-npm-cache
 ```
 
-Это пути текущей среды; для воспроизведения достаточно установленного Node 24 LTS и команд из [README](../../README.md). Mock на `localhost:4000` и Metro на `8082` управляются контроллером; исполнитель Task 7 их не перезапускал. Для native QA контроллер временно остановил и затем запустил неизменённый mock (текущая session `12438`). `mock/server.js` — неизменённая копия предоставленного файла, без дополнительных зависимостей. Каталоги `ios/`/`android/` не создавались.
+Это пути текущей среды; для воспроизведения достаточно установленного Node 24 LTS и команд из [README](../../README.md). Mock на `localhost:4000` и Metro на `8082` управляются контроллером; исполнитель Task 7 их не перезапускал. Для native QA контроллер временно остановил и затем запустил неизменённый mock (текущая session `9903`). `mock/server.js` — неизменённая копия предоставленного файла, без дополнительных зависимостей. Каталоги `ios/`/`android/` не создавались.
 
 ## Выполненные команды
 
@@ -58,8 +58,11 @@ export npm_config_cache=/private/tmp/route-builder-npm-cache
 | Удаление последней карточки | На iPhone 17e удаление Roma, затем Bluebell возвращает пустой Stops, 0 packages / 0 stops, Continue disabled |
 | Native GET 500 recovery | Health requests=8 → один Reload iPhone 17e → каталог загружен → health=11. По неизменённым условиям mock GET9=500, retry10; других HTTP между пробами не было |
 | Native GET 503 recovery | Health requests=27 → один Reload iPhone 17e → Loading → каталог загружен → health=30. GET28=503/Retry-After2, retry29; других HTTP между пробами не было. Точное ожидание 2с подтверждено только unit-тестами |
+| Native GET 429 recovery | Burst 12:53:16 UTC: health60 → 429/Retry-After60. Native Reload GET62 показал Loading в rate-limit окне; к 12:54:34 каталог загрузился, health65 соответствует GET62=429, GET63=500, GET64=200. Точные интервалы native не измерялись, проверены unit-тестами |
+| Обрыв соединения при pending POST | На iPhone 17e Pharmacy с `Deliver to reception.` (21/200), qty1. После SIGSTOP owned mock нажатие Finish показало Creating route/spinner и disabled tabs/input/Clear/Remove/Finish/Back. SIGTERM+SIGCONT завершили mock: появились duplicate-warning/Retry anyway, текст и количество сохранены |
+| Восстановление после pending POST | После запуска неизменённого mock первый health requests=1 подтвердил отсутствие автоматического POST. Явный Retry anyway создал `rt_2000`, Start new route вернул 0 packages / 0 stops. Проверен разрыв транспорта при pending POST; физический Wi-Fi не переключался |
 
-Финальный native flow выполнен контроллером 2026-10-21 примерно 12:36–12:41 UTC после восстановления CUA binding. Артефакты: [Stops](native/stops.png), [inline error с клавиатурой](native/instructions-error.png), [состояние при возобновлении](native/resume-state.png), [неподтверждённый результат](native/submission-error.png), [Route created / rt_2000](native/route-created.png). Это скриншоты, не видео. Во время HMR Expo Go однажды сообщил missing ExpoAsset/Constants; полный Reload восстановил работу без изменения зависимостей.
+Финальный native flow выполнен контроллером 2026-10-21 примерно 12:36–12:41 UTC после восстановления CUA binding. Артефакты: [Stops](native/stops.png), [inline error с клавиатурой](native/instructions-error.png), [состояние при возобновлении](native/resume-state.png), [неподтверждённый результат](native/submission-error.png), [Route created / rt_2000](native/route-created.png), [обрыв pending POST с сохранённым текстом](native/post-interrupted.png). Это скриншоты, не видео. Во время HMR Expo Go однажды сообщил missing ExpoAsset/Constants; полный Reload восстановил работу без изменения зависимостей.
 
 [HTTP chaos probe](native/mock-chaos.json) зафиксировал 500, 503 с Retry-After 2 и 429 на `/health` с Retry-After 59. Это запросы к исходному mock с глобальным счётчиком, **не native-доказательство восстановления UI**. Health запрос в таблице команд относится к исходному процессу mock; после перезапуска счётчик начался заново.
 
@@ -69,16 +72,21 @@ export npm_config_cache=/private/tmp/route-builder-npm-cache
 
 Регрессионный тест с реальным Router/FlatList и заданными native layout events воспроизвёл отсутствие offset (10 passed / 1 failed), затем прошёл (11/11). Он проверяет offset для поля ниже длинного заголовка, повтор после сужения viewport и отмену после ввода. После Back → Continue на свежем Instructions первое Finish автоматически сфокусировало Roma с программной клавиатурой: весь input, inline error, counter/Clear all, Remove и footer видны выше клавиатуры ([после исправления](native/small-keyboard-fixed.png)). Native-перепроверка пройдена контроллером. Общая suite после исправления — 154 tests; финальные результаты команд отражены в таблице выше.
 
+## Сравнение ключевых состояний с HTML
+
+Контроллер сверил decoded HTML (`/private/tmp/route-screens.html`) с native-скриншотами: фоны Stops `#EEF1F3` и Instructions `#CBD7DD`, акцент `#0D6E76`, текст `#16232E`, границы `#DFE5E9`, основные формы controls/tabs/rows/cards/footer соответствуют. Согласованные отличия: 200 UTF-16 вместо шаблонных250, отложенные photo blocks и swipe, `Morning route` вместо примерного названия маршрута в шаблоне. Это статическая сверка значений и ключевых состояний; попиксельная визуальная приёмка отрендеренного HTML не проводилась.
+
 ## Оставшиеся проверки
 
 Первоначальный `cgWindowNotFound` преодолён после подтверждения пользователя, что Simulator открыт, и повторной привязки CUA. Попытка edge-drag позже не выполнилась из-за `noWindowsAvailable`; AX reset после повторной привязки сработал. Остаются непроверенными:
 
 - native edge-swipe/back-жест, в том числе во время незавершённого POST;
-- реальный обрыв Wi-Fi/сети после начала POST: проверен только API, недоступный **до** отправки; успешный повтор и сохранение draft проверены для этого случая;
 - фокус на дальнем (>10) ещё не измеренном элементе, полноценный VoiceOver-проход;
-- native UI recovery после 429 и полное визуальное сравнение с HTML; точный Retry-After timing 503 на native не измерялся;
+- полная попиксельная визуальная приёмка отрендеренного HTML; ключевые состояния и статические значения сверены;
 - физический iPhone/LAN-доступ, development binary/EAS build, Android/web QA;
 - запись видео 60–90 секунд; итоговое code review и завершение ветки.
+
+Точный Retry-After timing подтверждён unit-тестами; native QA подтвердил восстановление 500/503/429 без измерения точных интервалов. Прерывание pending POST проверено завершением mock, а не переключением физического Wi-Fi.
 
 ## Сценарий видео — 80 секунд, запись НЕ сделана
 
