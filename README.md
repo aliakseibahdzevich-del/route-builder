@@ -25,6 +25,17 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## Checks
+
+Run both checks before submitting changes:
+
+```bash
+npm run typecheck
+npm run lint
+```
+
+Linting uses the Expo ESLint configuration and fails on warnings as well as errors.
+
 ## Get a fresh project
 
 When you're ready, run:

@@ -38,6 +38,9 @@ yarn-error.*
 
 example
 
+# Isolated development checkouts
+.worktrees/
+
 # generated native folders
 /ios
 /android
