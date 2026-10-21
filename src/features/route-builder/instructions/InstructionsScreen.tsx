@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactElement } from 'react';
 import { Redirect, router, usePreventRemove } from 'expo-router';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RouteHeader } from '../components/RouteHeader';
@@ -13,6 +13,7 @@ import { InstructionCard } from './InstructionCard';
 export function InstructionsScreen(): ReactElement {
   const { draft, dispatch, submission, submit, startNewRoute, isLocked } = useRouteDraft();
   const [attempted, setAttempted] = useState(false);
+  const [clearedErrors, setClearedErrors] = useState<Set<string>>(() => new Set());
   const locked = submission.status === 'submitting' || submission.status === 'success';
   const disablePrevention = usePreventRemove(locked);
   const list = useRef<FlatList<RouteStop>>(null);
@@ -29,6 +30,12 @@ export function InstructionsScreen(): ReactElement {
     focusTimer.current = null;
   }
 
+  function dismissKeyboard() {
+    cancelFocus();
+    TextInput.State.currentlyFocusedInput()?.blur();
+    Keyboard.dismiss();
+  }
+
   useEffect(() => () => {
     if (focusTimer.current !== null) clearTimeout(focusTimer.current);
   }, []);
@@ -36,7 +43,15 @@ export function InstructionsScreen(): ReactElement {
   function focusInvalid(stopId: string) {
     cancelFocus();
     pendingFocus.current = stopId;
-    function attemptFocus() {
+    // A mounted editor can be focused directly from the Finish press. A cell
+    // outside FlatList's render window gets its one focus when it mounts.
+    let focused = false;
+    const mountedInput = inputs.current.get(stopId);
+    if (mountedInput) {
+      mountedInput.focus();
+      focused = true;
+    }
+    function alignAndFocusOnce() {
       if (pendingFocus.current !== stopId) return;
       const index = draft.stops.findIndex(({ stop }) => stop.id === stopId);
       if (index < 0 || list.current === null) return;
@@ -46,23 +61,37 @@ export function InstructionsScreen(): ReactElement {
       list.current.scrollToIndex({ index, animated: false, viewPosition: 0, viewOffset: 0 - (inputOffsets.current.get(stopId) ?? 0) });
       const input = inputs.current.get(stopId);
       if (!scrollFailed.current && input) {
-        input.focus();
-        // Allow keyboard-driven layout changes to realign after native focus.
-        // A user drag, edit, or navigation cancels this recovery target.
+        if (!focused) {
+          input.focus();
+          focused = true;
+        }
         focusTimer.current = null;
       } else {
         // Unmeasured cells mount after the approximate scroll. Retry with their
         // actual layout before focusing, including cards outside the render window.
-        focusTimer.current = setTimeout(attemptFocus, 100);
+        focusTimer.current = setTimeout(alignAndFocusOnce, 100);
       }
     }
     // Allow error messages to render and change the measured card heights first.
-    focusTimer.current = setTimeout(attemptFocus, 100);
+    focusTimer.current = setTimeout(alignAndFocusOnce, 100);
+  }
+
+  function alignPendingError() {
+    const stopId = pendingFocus.current;
+    if (stopId === null) return;
+    const index = draft.stops.findIndex(({ stop }) => stop.id === stopId);
+    if (index < 0) return;
+    list.current?.scrollToIndex({ index, animated: false, viewPosition: 0, viewOffset: 0 - (inputOffsets.current.get(stopId) ?? 0) });
   }
 
   function edit(stopId: string, text: string) {
     if (isLocked()) return;
     cancelFocus();
+    if (clearedErrors.has(stopId)) setClearedErrors(previous => {
+      const next = new Set(previous);
+      next.delete(stopId);
+      return next;
+    });
     dispatch({ type: 'setInstructions', stopId, text });
   }
 
@@ -84,19 +113,18 @@ export function InstructionsScreen(): ReactElement {
   return <SafeAreaView style={styles.screen}>
     <RouteHeader current="instructions" />
     <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <FlatList ref={list} data={draft.stops} keyExtractor={item => item.stop.id} extraData={{ attempted, locked }}
+      <FlatList ref={list} data={draft.stops} keyExtractor={item => item.stop.id} extraData={{ attempted, clearedErrors, locked }}
         accessibilityLabel="Stop instructions" style={styles.body} contentContainerStyle={styles.content}
-        onLayout={() => {
-          if (pendingFocus.current !== null) focusInvalid(pendingFocus.current);
-        }}
-        onScrollBeginDrag={cancelFocus}
+        onLayout={alignPendingError}
+        onResponderRelease={dismissKeyboard}
+        onScrollBeginDrag={dismissKeyboard}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" removeClippedSubviews={false}
         onScrollToIndexFailed={({ index, averageItemLength }) => {
           scrollFailed.current = true;
           list.current?.scrollToOffset({ offset: averageItemLength * index, animated: false });
         }}
         renderItem={({ item }) => <InstructionCard item={item} disabled={locked}
-          error={attempted ? validation.errorsByStopId[item.stop.id] : undefined}
+          error={attempted && !clearedErrors.has(item.stop.id) ? validation.errorsByStopId[item.stop.id] : undefined}
           onInputLayout={y => inputOffsets.current.set(item.stop.id, y)}
           inputRef={input => {
             if (input) inputs.current.set(item.stop.id, input);
@@ -106,6 +134,7 @@ export function InstructionsScreen(): ReactElement {
           onClear={() => {
             if (isLocked()) return;
             cancelFocus();
+            setClearedErrors(previous => new Set(previous).add(item.stop.id));
             dispatch({ type: 'clearInstructions', stopId: item.stop.id });
           }}
           onRemove={() => {
@@ -125,6 +154,7 @@ export function InstructionsScreen(): ReactElement {
         <Pressable accessibilityRole="button" disabled={locked || submission.retryAt !== null} style={[styles.finish, (locked || submission.retryAt !== null) && styles.disabled]} onPress={() => {
           if (isLocked()) return;
           setAttempted(true);
+          setClearedErrors(new Set());
           const firstInvalid = draft.stops.find(({ stop }) => validation.errorsByStopId[stop.id] !== undefined);
           if (firstInvalid) focusInvalid(firstInvalid.stop.id);
           else { cancelFocus(); void submit(); }

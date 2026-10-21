@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
-import { FlatList } from 'react-native';
+import { FlatList, Keyboard, TextInput } from 'react-native';
 import { renderRouter } from 'expo-router/testing-library';
 
 import RootLayout from '@/app/_layout';
@@ -38,6 +38,45 @@ it('blank instruction blocks finishing', async () => {
   expect(screen.getByText(error)).toBeVisible();
   expect(screen.queryByText('Instructions ready')).toBeNull();
   expect(fetcher.mock.calls.every(([, init]) => init?.method !== 'POST')).toBe(true);
+});
+
+it('dismisses a focused invalid editor on a background tap without reviving it on layout', async () => {
+  await start();
+  jest.useFakeTimers();
+  const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
+  const scrollIndex = jest.spyOn(FlatList.prototype, 'scrollToIndex');
+  const input = screen.getByLabelText('Instructions for Sova Studio Gallery');
+  await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
+  await act(() => jest.advanceTimersByTimeAsync(100));
+  expect(screen.getByText(error)).toBeVisible();
+
+  scrollIndex.mockClear();
+  const blur = jest.fn();
+  jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({ blur } as never);
+  const list = screen.getByLabelText('Stop instructions');
+  await fireEvent(list, 'responderRelease', { nativeEvent: { touches: [] } });
+  expect(dismiss).toHaveBeenCalledTimes(1);
+  expect(blur).toHaveBeenCalledTimes(1);
+  await fireEvent(input, 'blur');
+  await fireEvent(list, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 350, height: 500 } } });
+  await act(() => jest.advanceTimersByTimeAsync(1000));
+  expect(scrollIndex).not.toHaveBeenCalled();
+  expect(screen.getByText(error)).toBeVisible();
+  expect(input).toHaveStyle({ borderColor: '#A52D35' });
+
+  await fireEvent.changeText(input, 'Ring twice');
+  expect(screen.queryByText(error)).toBeNull();
+});
+
+it('clears only its visible validation error on Clear all until the next Finish', async () => {
+  await start([rawStop, otherStop]);
+  await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
+  expect(screen.getAllByText(error)).toHaveLength(2);
+  await fireEvent.press(within(screen.getByTestId(`instruction-card-${rawStop.id}`)).getByRole('button', { name: /Clear all/ }));
+  expect(within(screen.getByTestId(`instruction-card-${rawStop.id}`)).queryByText(error)).toBeNull();
+  expect(within(screen.getByTestId('instruction-card-other')).getByText(error)).toBeVisible();
+  await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
+  expect(screen.getAllByText(error)).toHaveLength(2);
 });
 
 it('whitespace is invalid while a valid neighboring card is not marked', async () => {
