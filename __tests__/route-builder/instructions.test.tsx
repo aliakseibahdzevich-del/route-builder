@@ -1,0 +1,147 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { FlatList } from 'react-native';
+import { renderRouter } from 'expo-router/testing-library';
+
+import RootLayout from '@/app/_layout';
+import Instructions from '@/app/instructions';
+import Stops from '@/app/index';
+import { rawStop } from '../fixtures/stops';
+
+const otherStop = { ...rawStop, id: 'other', name: 'Tal Optic', address: '189 High St, Northbridge' };
+const error = 'Add instructions for this stop before finishing';
+const previousFetch = globalThis.fetch;
+
+afterEach(() => {
+  globalThis.fetch = previousFetch;
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+});
+
+async function start(items = [rawStop], initialUrl = '/') {
+  const fetcher = jest.fn<Promise<Response>, [RequestInfo | URL, RequestInit?]>()
+    .mockImplementation(async () => new Response(JSON.stringify({ items }), { status: 200 }));
+  globalThis.fetch = fetcher;
+  const view = await renderRouter({ _layout: RootLayout, index: Stops, instructions: Instructions }, { initialUrl });
+  if (initialUrl === '/') {
+    for (const item of items) {
+      await fireEvent.press(await screen.findByRole('checkbox', { name: new RegExp(item.name) }));
+    }
+    await fireEvent.press(screen.getByRole('button', { name: `Continue (${items.length} ${items.length === 1 ? 'stop' : 'stops'})` }));
+    await waitFor(() => expect(view.getPathname()).toBe('/instructions'));
+  }
+  return { view, fetcher };
+}
+
+it('blank instruction blocks finishing', async () => {
+  const { fetcher } = await start();
+  await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
+  expect(screen.getByText(error)).toBeVisible();
+  expect(screen.queryByText('Instructions ready')).toBeNull();
+  expect(fetcher.mock.calls.every(([, init]) => init?.method !== 'POST')).toBe(true);
+});
+
+it('whitespace is invalid while a valid neighboring card is not marked', async () => {
+  await start([rawStop, otherStop]);
+  await fireEvent.changeText(screen.getByLabelText('Instructions for Sova Studio Gallery'), ' \n  ');
+  await fireEvent.changeText(screen.getByLabelText('Instructions for Tal Optic'), 'Ring twice');
+  await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
+  expect(within(screen.getByTestId(`instruction-card-${rawStop.id}`)).getByText(error)).toBeVisible();
+  expect(within(screen.getByTestId('instruction-card-other')).queryByText(error)).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText('Instructions for Sova Studio Gallery'), 'Use the side door');
+  expect(screen.queryByText(error)).toBeNull();
+});
+
+it('updates the counter and limits a 201-character paste to 200', async () => {
+  await start();
+  const input = screen.getByLabelText('Instructions for Sova Studio Gallery');
+  await fireEvent.changeText(input, 'Ring twice');
+  expect(screen.getByText('10/200')).toBeVisible();
+  await fireEvent.changeText(input, 'x'.repeat(201));
+  expect(screen.getByDisplayValue('x'.repeat(200))).toBeVisible();
+  expect(screen.getByText('200/200')).toBeVisible();
+});
+
+it('Clear all clears only its own text and preserves both stops', async () => {
+  await start([rawStop, otherStop]);
+  await fireEvent.changeText(screen.getByLabelText('Instructions for Sova Studio Gallery'), 'Side door');
+  await fireEvent.changeText(screen.getByLabelText('Instructions for Tal Optic'), 'Ring twice');
+  await fireEvent.press(within(screen.getByTestId(`instruction-card-${rawStop.id}`)).getByRole('button', { name: /Clear all/ }));
+  expect(screen.getByLabelText('Instructions for Sova Studio Gallery')).toHaveDisplayValue('');
+  expect(screen.getByLabelText('Instructions for Tal Optic')).toHaveDisplayValue('Ring twice');
+  expect(screen.getByText('2 packages | 2 stops')).toBeVisible();
+});
+
+it('removes a card without changing its neighbor, and removing the last returns to Stops', async () => {
+  const { view } = await start([rawStop, otherStop]);
+  await fireEvent.changeText(screen.getByLabelText('Instructions for Tal Optic'), 'Ring twice');
+  await fireEvent.press(screen.getByRole('button', { name: 'Remove Sova Studio Gallery from route' }));
+  expect(screen.queryByLabelText('Instructions for Sova Studio Gallery')).toBeNull();
+  expect(screen.getByLabelText('Instructions for Tal Optic')).toHaveDisplayValue('Ring twice');
+  await fireEvent.press(screen.getByRole('button', { name: 'Remove Tal Optic from route' }));
+  await waitFor(() => expect(view.getPathname()).toBe('/'));
+  expect(screen.getByRole('button', { name: 'Continue (0 stops)' })).toBeDisabled();
+});
+
+it('keeps instructions and quantity when returning to Stops and reopening Instructions', async () => {
+  const { view, fetcher } = await start();
+  await fireEvent.changeText(screen.getByLabelText('Instructions for Sova Studio Gallery'), 'Side door');
+  await fireEvent.press(screen.getByRole('button', { name: 'Back to Stops' }));
+  await waitFor(() => expect(view.getPathname()).toBe('/'));
+  expect(screen.getByRole('checkbox', { name: /Sova Studio Gallery/ })).toBeChecked();
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue (1 stop)' }));
+  expect(await screen.findByLabelText('Instructions for Sova Studio Gallery')).toHaveDisplayValue('Side door');
+  expect(screen.getByText('1×')).toBeVisible();
+  expect(screen.getByText('42 King St, Northbridge')).toBeVisible();
+  expect(screen.getByText('Saved for this session')).toBeVisible();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it('valid local instructions show ready without creating a route, and edits clear that result', async () => {
+  const { fetcher } = await start();
+  await fireEvent.changeText(screen.getByLabelText('Instructions for Sova Studio Gallery'), 'Ring twice');
+  await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
+  expect(screen.getByText('Instructions ready')).toBeVisible();
+  expect(fetcher.mock.calls.every(([, init]) => init?.method !== 'POST')).toBe(true);
+  await fireEvent.press(screen.getByRole('button', { name: /Clear all/ }));
+  expect(screen.queryByText('Instructions ready')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
+  expect(screen.getByText(error)).toBeVisible();
+});
+
+it('redirects an empty Instructions deep link to Stops', async () => {
+  const { view } = await start([], '/instructions');
+  await waitFor(() => expect(view.getPathname()).toBe('/'));
+  expect(screen.getByRole('button', { name: 'Continue (0 stops)' })).toBeDisabled();
+});
+
+it('validates and edits stops with object-prototype names as IDs safely', async () => {
+  await start([{ ...rawStop, id: '__proto__' }, { ...otherStop, id: 'constructor' }]);
+  expect(screen.queryByText(error)).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
+  expect(screen.getAllByText(error)).toHaveLength(2);
+  await fireEvent.changeText(screen.getByLabelText('Instructions for Sova Studio Gallery'), 'Side door');
+  expect(screen.getAllByText(error)).toHaveLength(1);
+  await fireEvent.changeText(screen.getByLabelText('Instructions for Tal Optic'), 'Ring twice');
+  await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
+  expect(screen.getByText('Instructions ready')).toBeVisible();
+});
+
+it('retries an unmeasured first invalid card and cancels recovery when leaving', async () => {
+  const { view } = await start([rawStop, otherStop]);
+  await fireEvent.changeText(screen.getByLabelText('Instructions for Sova Studio Gallery'), 'Side door');
+  jest.useFakeTimers();
+  // Keep the actual FlatList: its missing native measurements take the real
+  // onScrollToIndexFailed path. Only the final native scrolling boundary is observed.
+  const scrollIndex = jest.spyOn(FlatList.prototype, 'scrollToIndex');
+  const scrollOffset = jest.spyOn(FlatList.prototype, 'scrollToOffset');
+  await fireEvent.press(screen.getByRole('button', { name: 'Finish instructions' }));
+  await act(() => jest.advanceTimersByTimeAsync(100));
+  expect(scrollIndex).toHaveBeenLastCalledWith({ index: 1, animated: false, viewPosition: 0 });
+  expect(scrollOffset).toHaveBeenCalled();
+  await act(() => jest.advanceTimersByTimeAsync(100));
+  expect(scrollIndex).toHaveBeenCalledTimes(2);
+  await fireEvent.press(screen.getByRole('button', { name: 'Back to Stops' }));
+  expect(view.getPathname()).toBe('/');
+  await act(() => jest.advanceTimersByTimeAsync(1000));
+  expect(scrollIndex).toHaveBeenCalledTimes(2);
+});
