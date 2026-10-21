@@ -56,6 +56,8 @@ export npm_config_cache=/private/tmp/route-builder-npm-cache
 | Завершение | После успеха tabs disabled; Start new route вернул Stops, 0 packages / 0 stops, Continue disabled, выбор очищен |
 | Меньший экран и неизвестный лимит | iPhone 17e: длинный Roma переносится; Bluebell с null-лимитом 1→11, плюс остаётся enabled; Save даёт 12 packages / 2 stops, Instructions показывает Bluebell11 |
 | Удаление последней карточки | На iPhone 17e удаление Roma, затем Bluebell возвращает пустой Stops, 0 packages / 0 stops, Continue disabled |
+| Native GET 500 recovery | Health requests=8 → один Reload iPhone 17e → каталог загружен → health=11. По неизменённым условиям mock GET9=500, retry10; других HTTP между пробами не было |
+| Native GET 503 recovery | Health requests=27 → один Reload iPhone 17e → Loading → каталог загружен → health=30. GET28=503/Retry-After2, retry29; других HTTP между пробами не было. Точное ожидание 2с подтверждено только unit-тестами |
 
 Финальный native flow выполнен контроллером 2026-10-21 примерно 12:36–12:41 UTC после восстановления CUA binding. Артефакты: [Stops](native/stops.png), [inline error с клавиатурой](native/instructions-error.png), [состояние при возобновлении](native/resume-state.png), [неподтверждённый результат](native/submission-error.png), [Route created / rt_2000](native/route-created.png). Это скриншоты, не видео. Во время HMR Expo Go однажды сообщил missing ExpoAsset/Constants; полный Reload восстановил работу без изменения зависимостей.
 
@@ -65,7 +67,7 @@ export npm_config_cache=/private/tmp/route-builder-npm-cache
 
 Первое Finish на пустом Roma в iPhone 17e показало дефект: длинный заголовок занял верх списка, часть поля и ошибка оказались ниже viewport, под footer ([до исправления](native/small-keyboard-before.png)). Footer находился над клавиатурой; ошибочной была прокрутка к началу карточки. Теперь карточка сообщает измеренный y поля, Finish выравнивает редактор вместо заголовка, а изменение viewport после появления клавиатуры повторяет выравнивание. Ввод/навигация отменяют повторный focus.
 
-Регрессионный тест с реальным Router/FlatList и заданными native layout events воспроизвёл отсутствие offset (10 passed / 1 failed), затем прошёл (11/11). Он проверяет offset для поля ниже длинного заголовка, повтор после сужения viewport и отмену после ввода. Native-перепроверка исправленного поведения пока ожидается. Общая suite после исправления — 154 tests; финальные результаты команд отражены в таблице выше.
+Регрессионный тест с реальным Router/FlatList и заданными native layout events воспроизвёл отсутствие offset (10 passed / 1 failed), затем прошёл (11/11). Он проверяет offset для поля ниже длинного заголовка, повтор после сужения viewport и отмену после ввода. После Back → Continue на свежем Instructions первое Finish автоматически сфокусировало Roma с программной клавиатурой: весь input, inline error, counter/Clear all, Remove и footer видны выше клавиатуры ([после исправления](native/small-keyboard-fixed.png)). Native-перепроверка пройдена контроллером. Общая suite после исправления — 154 tests; финальные результаты команд отражены в таблице выше.
 
 ## Оставшиеся проверки
 
@@ -73,9 +75,8 @@ export npm_config_cache=/private/tmp/route-builder-npm-cache
 
 - native edge-swipe/back-жест, в том числе во время незавершённого POST;
 - реальный обрыв Wi-Fi/сети после начала POST: проверен только API, недоступный **до** отправки; успешный повтор и сохранение draft проверены для этого случая;
-- native-перепроверка исправления поля/ошибки с клавиатурой на меньшем экране;
 - фокус на дальнем (>10) ещё не измеренном элементе, полноценный VoiceOver-проход;
-- native UI recovery после 500/503/429 и полное визуальное сравнение с HTML;
+- native UI recovery после 429 и полное визуальное сравнение с HTML; точный Retry-After timing 503 на native не измерялся;
 - физический iPhone/LAN-доступ, development binary/EAS build, Android/web QA;
 - запись видео 60–90 секунд; итоговое code review и завершение ветки.
 
