@@ -1,6 +1,7 @@
 /// <reference types="expo-router/build/ts-declarations/expect" />
 
 import { fireEvent, waitFor, within } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { renderRouter, screen } from 'expo-router/testing-library';
 
 import RootLayout from '@/app/_layout';
@@ -83,6 +84,24 @@ it('empty instructions deep link returns to stops', async () => {
   await waitFor(() => expect(screen).toHavePathname('/'));
   expect(screen.getByRole('button', { name: 'Continue (0 stops)' })).toBeDisabled();
   expect(fetcher.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
+});
+
+it('switches header tabs without stacking routes while Continue opens Instructions', async () => {
+  mockHttp();
+  await renderRouter({ _layout: RootLayout, index: Stops, instructions: Instructions });
+  await fireEvent.press(await screen.findByRole('checkbox', { name: /^Sova Studio Gallery,/ }));
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Instructions' }));
+  await waitFor(() => expect(screen).toHavePathname('/instructions'));
+  expect(router.canGoBack()).toBe(false);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Stops' }));
+  await waitFor(() => expect(screen).toHavePathname('/'));
+  expect(router.canGoBack()).toBe(false);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue (1 stop)' }));
+  await waitFor(() => expect(screen).toHavePathname('/instructions'));
+  expect(router.canGoBack()).toBe(true);
 });
 
 it('removing the final instruction card returns to stops without submitting', async () => {

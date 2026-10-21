@@ -20,7 +20,7 @@ export default function RootLayout() {
 
 function RouteStack() {
   const { submission } = useRouteDraft();
-  return <Stack screenOptions={{ headerShown: false, gestureEnabled: submission.status !== 'submitting' && submission.status !== 'success', contentStyle: { backgroundColor: colors.stopsBackground } }}>
+  return <Stack screenOptions={{ headerShown: false, animation: 'none', gestureEnabled: submission.status !== 'submitting' && submission.status !== 'success', contentStyle: { backgroundColor: colors.stopsBackground } }}>
     <Stack.Screen name="index" />
     <Stack.Screen name="instructions" />
   </Stack>;

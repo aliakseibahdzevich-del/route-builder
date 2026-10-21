@@ -23,8 +23,7 @@ export function RouteHeader({ current }: { current: 'stops' | 'instructions' }) 
         return <Pressable key={step} accessibilityRole="button" accessibilityState={{ selected, disabled }}
           disabled={disabled} onPress={() => {
             if (selected || isLocked()) return;
-            if (step === 'stops') router.dismissTo('/');
-            else router.push('/instructions');
+            router.replace(step === 'stops' ? '/' : '/instructions');
           }} style={[styles.step, selected && styles.activeStep]}>
           <Text style={[styles.stepText, selected && styles.activeText]}>{step === 'stops' ? 'Stops' : 'Instructions'}</Text>
         </Pressable>;
